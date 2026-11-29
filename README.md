@@ -63,7 +63,7 @@ f1_tpur/
 │  ├─ fetch_openf1.py    抓取 + Parquet 快照 + manifest
 │  ├─ build_db.py        维度 / 圈速 / 5 Hz 对齐 / 归档 / COPY 入库
 │  └─ find_video_anchor.py  车载视频与 19 秒入弯点锚点校准
-├─ data/raw|processed/   快照与 ETL 报告（仅 manifest/报告入库，Parquet 不入库）
+├─ data/raw|processed/   构建期生成，不入库（仅 data/README.md 说明）
 ├─ docs/                项目文档 v2.0、答辩脚本、数据字典
 │  └─ source/           选题梗概、答辩展示方案原件
 ├─ ppt/                 10 页答辩 PPT + 生成脚本/素材
