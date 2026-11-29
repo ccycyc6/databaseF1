@@ -271,7 +271,7 @@ def build_laps_and_pits(sessions: pd.DataFrame, did: dict[int, int], sid_by_key:
     return pd.DataFrame(laps_out), pd.DataFrame(sectors_out), pd.DataFrame(pits_out)
 
 
-def align_driver(raw: pd.DataFrame, laps: pd.DataFrame, sc_windows: list[dict], driver_id: int, session_id: int):
+def align_driver(raw: pd.DataFrame, laps: pd.DataFrame, sc_windows: list[dict], driver_id: int, session_id: int, dnf: bool = False):
     """Upsample one driver's raw car_data to a 5 Hz grid; keep SC windows for Q5."""
     raw = raw.copy()
     raw["ts"] = raw["date"].map(parse_ts)
@@ -320,6 +320,38 @@ def align_driver(raw: pd.DataFrame, laps: pd.DataFrame, sc_windows: list[dict], 
             grid_rows.append((session_id, driver_id, datetime.fromtimestamp(g_t[i], tz=timezone.utc),
                               int(round(speed[i])), int(round(rpm_i[i])), int(gear[i]),
                               int(round(throttle[i])), bool(brake[i]), int(drs[i]), int(lap.lap_number)))
+
+    # A retired car often has no completed final lap, so the crash itself is outside
+    # the green-lap windows. Append the post-last-lap tail until the car stops, so
+    # the 5 Hz layer really contains the speed/rpm collapse (hard-fault case).
+    if dnf and len(laps):
+        last = laps.sort_values("lap_number").iloc[-1]
+        tail_start = last.lap_end_ts
+        if tail_start is not None:
+            tail = raw[raw.ts >= tail_start].sort_values("ts")
+            if len(tail) >= 5:
+                stop_idx = None
+                for j in range(len(tail)):
+                    if tail.speed.iloc[j] <= 1 and (tail.speed.iloc[:j] > 50).any():
+                        stop_idx = j
+                        break
+                tail_end = (tail.ts.iloc[stop_idx] + pd.Timedelta(seconds=10)) if stop_idx is not None else (tail_start + pd.Timedelta(seconds=90))
+                tail = tail[(tail.ts >= tail_start) & (tail.ts <= tail_end)]
+                if len(tail) >= 5:
+                    t = tail.t.to_numpy(); sp = tail.speed.to_numpy(dtype=float); rpm = tail.rpm.to_numpy(dtype=float)
+                    thr = tail.throttle.to_numpy(dtype=float)
+                    g_t = np.arange(tail_start.timestamp(), tail_end.timestamp(), 0.2)
+                    speed = np.clip(np.interp(g_t, t, sp), 0, 380)
+                    rpm_i = np.clip(np.interp(g_t, t, rpm), 0, 15000)
+                    throttle = np.clip(np.interp(g_t, t, thr), 0, 100)
+                    idx = np.clip(np.searchsorted(t, g_t, side="right") - 1, 0, len(tail) - 1)
+                    gear = tail.n_gear.to_numpy()[idx]
+                    brake = tail.brake.to_numpy()[idx]
+                    drs = tail.drs.to_numpy()[idx]
+                    for i in range(len(g_t)):
+                        grid_rows.append((session_id, driver_id, datetime.fromtimestamp(g_t[i], tz=timezone.utc),
+                                          int(round(speed[i])), int(round(rpm_i[i])), int(gear[i]),
+                                          int(round(throttle[i])), bool(brake[i]), int(drs[i]), int(last.lap_number) + 1))
     return grid_rows, rmse_speed, rmse_rpm, hold_n
 
 
@@ -337,7 +369,12 @@ def build_telemetry(sessions: pd.DataFrame, did: dict[int, int], sid_by_key: dic
                 continue
             raw = pd.read_parquet(p)
             lid = did[int(dn)]
-            rows, rms, rmr, hn = align_driver(raw, session_laps[session_laps.driver_id == lid], sc_by_session.get(sid, []), lid, sid)
+            try:
+                res = pd.read_parquet(RAW / f"session_{key}" / "session_result.parquet")
+                dnf = bool(res.loc[res.driver_number == int(dn), "dnf"].fillna(False).any())
+            except Exception:
+                dnf = False
+            rows, rms, rmr, hn = align_driver(raw, session_laps[session_laps.driver_id == lid], sc_by_session.get(sid, []), lid, sid, dnf=dnf)
             if not rows:
                 continue
             df = pd.DataFrame(rows, columns=["session_id", "driver_id", "ts", "speed", "rpm", "n_gear", "throttle", "brake", "drs", "lap_number"])
@@ -439,7 +476,8 @@ def build_pu(drivers: list[dict], races: list[dict], laps_df: pd.DataFrame, sid_
             "race_id": rid, "session_id": sid, "occurred_at": f"2025-06-01T14:16:00+00:00" if rid == 3 else None,
             "note": note or "赛道/练习赛故障记录",
         })
-    add_failure("ANT", "ICE", "机油压力骤降", 3, 54, True, note="西班牙站引发安全车的真实故障")
+    add_failure("ANT", "ICE", "机油压力骤降", 3, 53, True, note="西班牙站引发安全车的真实故障")
+    add_failure("RUS", "CE", "线束接插件过热", 1, 38, False, note="巴林站电子系统异常，带伤 P2 完赛")
     add_failure("ALB", "CE", "通讯中断", 3, 51, True)
     add_failure("SAI", "MGU-K", "绕组过热", 1, 28, True)
     used = {(f["driver_id"], f["component_type"], f["race_id"]) for f in failures}

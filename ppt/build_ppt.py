@@ -153,7 +153,7 @@ text(s, 0.6, 2.2, 6.7, 0.9, [
               {"t": "可靠性分析数据库", "s": 24, "b": True, "c": C["red2"]}]},
 ])
 text(s, 0.6, 3.1, 6.4, 0.8, [line("把 3.7 Hz 的赛车传感器流，压缩、对齐、索引成 5 Hz 的关系数据库；\n再用触发器和唯一约束守住引擎配额罚单。", 11, C["muted"], False, line=1.35)])
-for i, (k, v) in enumerate([("12", "张 3NF 表"), ("78.3 万", "核心记录"), ("Q1–Q8", "全覆盖"), ("6", "个模块")]):
+for i, (k, v) in enumerate([("12", "张 3NF 表"), ("77.8 万", "核心记录"), ("Q1–Q8", "全覆盖"), ("3+1", "工作台+架构")]):
     x = 0.6 + i * 1.65
     shp = rect(s, x, 5.0, 1.5, 0.9, fill="121821", line="2A3546")
     card_text(shp, [line(v, 7.5, C["muted"], False), line(k, 15, C["text"], True, font="Bahnschrift")], pad=0.1)
@@ -180,8 +180,8 @@ for i, (n, t, d, k) in enumerate(concepts):
     ], pad=0.14)
 pic(s, A / "home_cards.png", 4.95, 2.3, 7.85, 1.62)
 text(s, 4.95, 3.98, 7.85, 0.3, [line("巴林（高热）· 日本（高速）· 西班牙（均衡）", 8.5, C["muted"], False)])
-for i, (k, v, m) in enumerate([("3", "站", "高热 / 高速 / 均衡"), ("10", "车手/站", "遥测取前 10"),
-                               ("73.7", "万 5Hz 点", "核心记录 78.3 万"), ("99.8", "万原始点", "3.7 Hz car_data")]):
+for i, (k, v, m) in enumerate([("3", "站", "高热 / 高速 / 均衡"), ("10", "车手/站", "西班牙前8+ANT+VER"),
+                               ("73.2", "万 5Hz 点", "核心记录 77.8 万"), ("103.2", "万原始点", "3.7 Hz car_data")]):
     x = 0.55 + i * 3.12
     shp = rect(s, x, 5.7, 2.9, 0.95, fill=C["panel"], line=C["line"])
     card_text(shp, [
@@ -189,7 +189,7 @@ for i, (k, v, m) in enumerate([("3", "站", "高热 / 高速 / 均衡"), ("10", 
                   {"t": " " + v, "s": 9, "c": C["muted"]}]},
         line(m, 8, C["dim"], False, before=1),
     ], pad=0.14)
-text(s, 0.55, 6.78, 12.2, 0.3, [line("设计估算 55 万条；按真实圈数校准后 5 Hz 73.7 万、核心记录 78.3 万，仍落在课程 50–100 万区间。", 8, C["dim"], False)])
+text(s, 0.55, 6.78, 12.2, 0.3, [line("设计估算 55 万条；按真实圈数校准后 5 Hz 73.2 万、核心记录 77.8 万，仍落在课程 50–100 万区间。", 8, C["dim"], False)])
 
 # ---------------------------------------------------------------- P3 alignment
 s = new_slide(3)
@@ -212,7 +212,7 @@ text(s, 0.55, 4.75, 6.4, 0.9, [
 ])
 pic(s, A / "m1_rmse.png", 7.15, 2.3, 5.6, 3.2)
 text(s, 7.15, 5.6, 5.6, 0.3, [line("每车每站 10% 留出验证 · alignment_report.csv", 8, C["dim"], False)])
-for i, (k, v, m) in enumerate([("3.01", "km/h", "speed RMSE 均值"), ("292.6", "rpm", "rpm RMSE 均值"), ("10%", "", "留出采样点")]):
+for i, (k, v, m) in enumerate([("3.02", "km/h", "speed RMSE 均值"), ("291.8", "rpm", "rpm RMSE 均值"), ("10%", "", "留出采样点")]):
     x = 0.55 + i * 4.1
     shp = rect(s, x, 5.95, 3.85, 0.95, fill=C["panel"], line=C["line"])
     card_text(shp, [line(k, 21, C["teal"] if i == 0 else C["text"], True, font="Bahnschrift"),
@@ -236,9 +236,9 @@ for i, (t, d, col) in enumerate(blocks):
     card_text(shp, [line(t, 11.5, C["text"], True), line(d, 7.5, C["muted"], False, before=3, line=1.15)], pad=0.14)
 # pyramid
 pyr = [
-    ("归档层 0.2 Hz", "30,063 行 · 6.8 MB", 8.35, 2.55, 3.0, 0.8, "0E2A2A", C["teal"]),
-    ("对齐层 5 Hz", "736,643 行 · 122 MB", 7.85, 3.45, 3.7, 0.86, "101A26", C["red2"]),
-    ("原始层 Parquet", "998,306 点 · 10.8 MB", 7.35, 4.4, 4.5, 0.86, "151515", C["muted"]),
+    ("归档层 0.2 Hz", "29,864 行 · 6.8 MB", 8.35, 2.55, 3.0, 0.8, "0E2A2A", C["teal"]),
+    ("对齐层 5 Hz", "731,957 行 · 122 MB", 7.85, 3.45, 3.7, 0.86, "101A26", C["red2"]),
+    ("原始层 Parquet", "1,031,664 点 · 11.7 MB", 7.35, 4.4, 4.5, 0.86, "151515", C["muted"]),
 ]
 for label, meta, x, y, w, h, fill, col in pyr:
     shp = rect(s, x, y, w, h, fill=fill, line=col, line_w=1.0)
@@ -268,13 +268,13 @@ text(s, 9.05, 6.15, 3.7, 0.8, [line("右侧 psql 按 ↑ 执行 Q2；网页同�
 
 # ---------------------------------------------------------------- P6 video
 s = new_slide(6)
-header(s, 6, "05 · DEMO 2 · Q1 / Q5", "车载视频 × 5 Hz 遥测同步",
-       "视频 0:19 的 50 m 牌后入弯 ↔ 库内重刹点；默认补偿 -0.8 s，曲线、HUD、视频三者同屏。")
+header(s, 6, "05 · DEMO 2 · 三案例", "硬故障 / 软故障 / 连锁反应",
+       "① ANT 油压 15 s、② RUS 电子 12.27 s、③ VER 安全车 29.17 s；同一 HUD/曲线界面切换。")
 pic(s, A / "frame_brake.jpg", 0.55, 2.2, 6.2, 3.49)
 pic(s, A / "vchart.png", 7.0, 2.2, 4.4, 2.57)
 text(s, 0.55, 5.78, 6.2, 0.3, [line("F1 TV 车载 · 西班牙站 VER · 视频 19.4 s 对齐入弯重刹", 8, C["dim"], False)])
 text(s, 7.0, 5.92, 4.6, 0.3, [line("点击曲线可反控视频；固定 19.4 s 锚点 + -0.8 s 补偿", 8, C["muted"], False)])
-q5 = [("前 30 s", "208", "65", "14"), ("安全车中", "135", "34", "26"), ("后 30 s", "124", "35", "26")]
+q5 = [("前 30 s", "208", "65", "14"), ("安全车中", "136", "34", "26"), ("后 30 s", "124", "36", "26")]
 for i, (name, sp_, thr, brk) in enumerate(q5):
     x = 7.0 + i * 1.55
     shp = rect(s, x, 6.3, 1.45, 0.75, fill=C["panel"], line=C["line"])
@@ -291,7 +291,7 @@ header(s, 7, "06 · DEMO 3 · Q4 / Q8", "第 5 台 ICE → 自动开罚单",
        "罚退不是后端算的：AFTER INSERT 触发器 + UNIQUE + 事务回滚，三连击。")
 pic(s, A / "m4_rank.png", 0.55, 2.2, 6.2, 2.55)
 text(s, 0.55, 4.92, 6.2, 0.3, [line("Q4：Red Bull 因 4 台 ICE + 故障与罚退排末位；Haas / Ferrari 居前。", 7.5, C["dim"], False)])
-stats = [("180", "部件使用"), ("35", "故障事件"), ("3", "现存罚退"), ("10", "车队")]
+stats = [("180", "部件使用"), ("36", "故障事件"), ("3", "现存罚退"), ("10", "车队")]
 for i, (k, m) in enumerate(stats):
     x = 0.55 + i * 1.58
     text(s, x, 5.55, 1.45, 0.5, [line(k, 18, C["teal"] if i < 3 else C["text"], True, font="Bahnschrift")])
@@ -345,7 +345,7 @@ s = new_slide(9)
 header(s, 9, "08 · ENGINEERING FALLBACK", "断网也能跑，以及一个真实的坑",
        "离线快照 + 校验和 + 备份恢复；不回避公开数据的采样率上限。")
 ops = [
-    ("离线快照", "80 个 Parquet 文件 · 10.8 MB\nSHA‑256 逐文件校验", C["teal"]),
+    ("离线快照", "81 个文件 · 11.7 MB\nSHA‑256 逐文件校验", C["teal"]),
     ("一键重建", "fetch → build → anchor\n全量 ETL < 30 min", C["gold"]),
     ("备份 / 恢复", "每日 pg_dump -Fc\nRPO ≤ 24 h · RTO ≤ 4 h", C["red2"]),
     ("断网演示", "视频、图表、ECharts 全本地\nOpenF1 429 不影响现场", C["blue"]),
@@ -373,7 +373,7 @@ card_text(shp2, [
 s = new_slide(10)
 header(s, 10, "09 · SUMMARY", "四个数字，一条闭环",
        "从 3.7 Hz 原始流，到 5 Hz 对齐、0.2 Hz 归档，再到索引、触发器、权限。")
-vals = [("12", "张核心表", "3NF · 分区 · 索引", C["red2"]), ("78.3", "万核心记录", "73.7 万 5 Hz + 3.0 万归档", C["teal"]),
+vals = [("12", "张核心表", "3NF · 分区 · 索引", C["red2"]), ("77.8", "万核心记录", "73.2 万 5 Hz + 3.0 万归档", C["teal"]),
         ("8/8", "Q1–Q8", "全部网页可复现", C["gold"]), ("3+1", "工作台 + 架构", "断网可演示", C["blue"])]
 for i, (k, t, m, col) in enumerate(vals):
     x = 0.55 + i * 3.12

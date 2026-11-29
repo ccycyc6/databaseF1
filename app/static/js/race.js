@@ -1,20 +1,17 @@
-/* Race workbench: video sync + Q1/Q2/Q5/Q6 */
+/* Race workbench: 3-case story + video/telemetry sync */
 (() => {
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
-  let cfg = null, points = [], charts = {}, vid = null, offset = -0.8, anchorEpoch = 0, frameTime = null, playing = false;
+  const state = { cases: [], active: null, points: [], charts: {}, vid: null, frameTime: null, playing: false, token: 0, offset: 0, startEpoch: 0, layer: 'aligned' };
 
-  function initTabs() {
-    $$('.tab').forEach(t => t.onclick = () => {
-      $$('.tab').forEach(x => x.classList.toggle('active', x === t));
-      $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t.dataset.tab));
-      if (t.dataset.tab === 'qualifying') { setSubtab('q2'); loadQualifying(); }
-      if (t.dataset.tab === 'safety') loadSafety();
-      Object.values(charts).forEach(c => { try { c.resize(); } catch (e) {} });
-    });
-    const params = new URLSearchParams(location.search);
-    const tab = params.get('tab');
-    if (tab) { const b = $$('.tab').find(x => x.dataset.tab === tab); if (b) b.click(); }
+  function activateTab(name) {
+    const btn = $$('.tab').find(x => x.dataset.tab === name);
+    if (!btn) return;
+    $$('.tab').forEach(x => x.classList.toggle('active', x === btn));
+    $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+    if (name === 'qualifying') { setSubtab('q2'); loadQualifying(state.active); }
+    if (name === 'safety') loadSafety(state.active);
+    Object.values(state.charts).forEach(c => { try { c.resize(); } catch (e) {} });
   }
 
   function setSubtab(name) {
@@ -22,102 +19,199 @@
     const q2 = $('#q2Pane'), q6 = $('#q6Pane');
     if (q2) q2.style.display = name === 'q2' ? '' : 'none';
     if (q6) q6.style.display = name === 'q6' ? '' : 'none';
-    if (name === 'q2' && charts.loss) setTimeout(() => { try { charts.loss.resize(); } catch (e) {} }, 0);
+    if (name === 'q2' && state.charts.loss) setTimeout(() => { try { state.charts.loss.resize(); } catch (e) {} }, 0);
   }
 
   function initQSubtabs() {
     $$('.qtab').forEach(b => b.onclick = () => {
       setSubtab(b.dataset.q);
-      if (b.dataset.q === 'q2' && !charts.loss) loadQualifying();
+      if (b.dataset.q === 'q2' && !state.charts.loss) loadQualifying(state.active);
     });
-    $('#qualiSession').onchange = loadQualifying;
+    $('#qualiSession').onchange = () => loadQualifying(state.active);
   }
 
-  async function initVideo() {
-    vid = $('#vid');
+  async function init() {
     const ov = await PW.api('/api/overview');
-    cfg = ov.video;
-    if (!cfg.start_ts) { $('#syncTag').textContent = '视频未校准'; return; }
-    anchorEpoch = new Date(cfg.start_ts).getTime() / 1000;
-    offset = Number(cfg.offset_s || -0.8);
-    const t0 = anchorEpoch - 2;
-    $('#syncTag').textContent = 't = t_start + tvideo ' + (offset >= 0 ? '+' : '') + offset + 's';
-    const d = await PW.api('/api/telemetry/window?session_id=' + cfg.session_id + '&driver_id=' + cfg.driver_id +
-      '&start_ts=' + encodeURIComponent(new Date(t0 * 1000).toISOString()) + '&seconds=' + (cfg.duration_s + 4.2));
-    points = d.points || [];
-    vid.addEventListener('play', () => { playing = true; $('#playBtn').textContent = '暂停'; watchFrames(); });
-    vid.addEventListener('pause', () => { playing = false; $('#playBtn').textContent = '播放'; syncUi(); });
+    const v = ov.video || {};
+    state.cases = (v.cases && v.cases.length) ? v.cases : [legacyCase(v)];
+    state.vid = $('#vid');
+    bindVideo();
+    $$('.tab').forEach(t => t.onclick = () => activateTab(t.dataset.tab));
+    $$('.case-btn').forEach(b => b.onclick = () => switchCase(b.dataset.case));
+    $$('.layer-btn').forEach(b => b.onclick = () => switchLayer(b.dataset.layer));
+    const params = new URLSearchParams(location.search);
+    const wanted = params.get('case') || state.cases[0].id;
+    await switchCase(wanted);
+    const tab = params.get('tab');
+    if (tab && tab !== 'telemetry') activateTab(tab);
+  }
+
+  function legacyCase(v) {
+    return Object.assign({ id: 'chain', index: 3, title: '连锁反应', subtitle: '西班牙站 · 安全车重启',
+      session_id: v.session_id || 3, driver_id: v.driver_id || 1, driver_code: v.driver_code || 'VER',
+      video: v.video || '/static/video/spain_ver_sc_restart.mp4', duration_s: v.duration_s || 29.17,
+      start_ts: v.start_ts, offset_s: v.offset_s || 0, anchor_sec: v.anchor_sec || 19.4,
+      lap_from: 40, lap_to: 40, quali_session: 6, tag: 'SC RESTART', fault: '安全车重启',
+      theme: 'green', pu_driver: v.driver_id || 1 }, v);
+  }
+
+  function bindVideo() {
+    const vid = state.vid;
+    vid.addEventListener('play', () => {
+      state.playing = true; $('#playBtn').textContent = '暂停'; watchFrames(state.token);
+    });
+    vid.addEventListener('pause', () => { state.playing = false; $('#playBtn').textContent = '播放'; syncUi(); });
+    vid.addEventListener('seeked', syncAfterFrame);
+    vid.addEventListener('loadeddata', syncAfterFrame);
+    vid.addEventListener('timeupdate', syncUi);
     $('#playBtn').onclick = () => vid.paused ? vid.play() : vid.pause();
     $('#scrub').oninput = (e) => { vid.currentTime = Number(e.target.value); syncUi(); };
     $('#muteBtn').onclick = () => { vid.muted = !vid.muted; $('#muteBtn').textContent = vid.muted ? '静音' : '取消静音'; };
-    vid.addEventListener('seeked', syncAfterFrame);
-    vid.addEventListener('loadeddata', syncAfterFrame);
-    $('#vid').addEventListener('timeupdate', syncUi);
-    drawVideoCharts();
-    watchFrames();
+    ['speedChart', 'gearChart'].forEach(id => document.getElementById(id).addEventListener('click', (ev) => {
+      if (!state.charts.speed) return;
+      const rect = ev.currentTarget.getBoundingClientRect();
+      const px = ev.clientX - rect.left;
+      const sec = state.charts.speed.convertFromPixel({ gridIndex: 0 }, [px, 0])[0];
+      if (isFinite(sec)) { vid.currentTime = Math.max(0, Math.min(state.active.duration_s, sec)); syncUi(); }
+    }));
+  }
+
+  async function switchCase(id) {
+    const c = state.cases.find(x => x.id === id) || state.cases[0];
+    if (!c) return;
+    const token = ++state.token;
+    state.active = c;
+    state.frameTime = null;
+    state.playing = false;
+    state.points = [];
+    const vid = state.vid;
+    vid.pause();
+    $$('.case-btn').forEach(b => b.classList.toggle('active', b.dataset.case === c.id));
+    $('#caseTag').textContent = ('0' + c.index).slice(-2) + ' · ' + c.tag;
+    $('#caseDesc').textContent = c.subtitle + ' · ' + c.fault;
+    $('#videoTitle').textContent = c.subtitle;
+    $('#vDriver').textContent = 'ONBOARD · ' + c.driver_code;
+    $('#puLink').href = '/pu?driver=' + (c.pu_driver || c.driver_id) + '&from=race';
+    const lab = '/lab?query=q7&session_id=' + c.session_id + '&driver_id=' + c.driver_id + '&lap=' + c.lap_from;
+    $('#labLink').href = lab;
+    PW.setLabLink(lab);
+    $('#lapFrom').value = c.lap_from;
+    $('#lapTo').value = c.lap_to;
+    if (c.quali_session) $('#qualiSession').value = c.quali_session;
+    state.startEpoch = Date.parse(c.start_ts) / 1000;
+    state.offset = Number(c.offset_s || 0);
+    state.layer = 'aligned';
+    $$('.layer-btn').forEach(b => b.classList.toggle('active', b.dataset.layer === 'aligned'));
+    $('#layerHint').textContent = '25:1 降采样 · 曲线更稀疏';
+    $('#syncTag').textContent = 't = start + tvideo ' + (state.offset >= 0 ? '+' : '') + state.offset + 's';
+    $('#scrub').max = c.duration_s;
+    $('#scrub').value = 0;
+    $('#timeLab').textContent = '0.00 / ' + Number(c.duration_s).toFixed(2);
+    $('#vtime').textContent = '0.00s';
+    const meta = document.getElementById('metastrip');
+    if (meta && meta.firstElementChild) meta.firstElementChild.textContent =
+      c.subtitle + '  |  SESSION ' + c.session_id + '  |  DRIVER ' + c.driver_code + '  |  PARTITION: telemetry_aligned_p' + c.session_id;
+    vid.src = c.video;
+    vid.load();
+    await loadWindow(c, token);
+    if (token !== state.token) return;
+    syncUi();
+    loadQ1(c);
+    const activeTab = document.querySelector('.tab.active');
+    if (activeTab && activeTab.dataset.tab !== 'telemetry') activateTab(activeTab.dataset.tab);
+    syncAfterFrame();
+  }
+
+  async function loadWindow(c, token) {
+    const t0 = state.startEpoch - 2;
+    const d = await PW.api('/api/telemetry/window?session_id=' + c.session_id + '&driver_id=' + c.driver_id +
+      '&start_ts=' + encodeURIComponent(new Date(t0 * 1000).toISOString()) + '&seconds=' + (Number(c.duration_s) + 4.2) +
+      '&layer=' + state.layer);
+    if (token !== state.token) return;
+    state.points = d.points || [];
+    drawCharts(c);
     syncUi();
   }
 
-  function watchFrames() {
+  async function switchLayer(layer) {
+    if (!state.active || layer === state.layer) return;
+    state.layer = layer;
+    $$('.layer-btn').forEach(b => b.classList.toggle('active', b.dataset.layer === layer));
+    $('#layerHint').textContent = layer === 'archive' ? '0.2 Hz · 25:1 降采样 · 曲线更稀疏' : '5 Hz · 0.2 s 对齐';
+    await loadWindow(state.active, state.token);
+  }
+
+  function watchFrames(token) {
+    const vid = state.vid;
     if (!vid || !vid.requestVideoFrameCallback) return;
     vid.requestVideoFrameCallback((now, meta) => {
-      if (meta && isFinite(meta.mediaTime)) frameTime = meta.mediaTime;
+      if (token !== state.token) return;
+      if (meta && isFinite(meta.mediaTime)) state.frameTime = meta.mediaTime;
       syncUi();
-      if (playing) watchFrames();
+      if (state.playing) watchFrames(token);
     });
   }
   function syncAfterFrame() {
-    if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback((now, meta) => { if (meta && isFinite(meta.mediaTime)) frameTime = meta.mediaTime; syncUi(); });
+    const vid = state.vid, token = state.token;
+    if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback((now, meta) => {
+      if (token !== state.token) return;
+      if (meta && isFinite(meta.mediaTime)) state.frameTime = meta.mediaTime;
+      syncUi();
+    });
     else setTimeout(syncUi, 100);
   }
   function nearest(epoch) {
-    if (!points.length) return null;
-    let lo = 0, hi = points.length - 1;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (Number(points[m].epoch) < epoch) lo = m + 1; else hi = m; }
-    const a = points[Math.max(0, lo - 1)], b = points[lo];
+    const pts = state.points;
+    if (!pts.length) return null;
+    let lo = 0, hi = pts.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (Number(pts[m].epoch) < epoch) lo = m + 1; else hi = m; }
+    const a = pts[Math.max(0, lo - 1)], b = pts[lo];
     return Math.abs(Number(a.epoch) - epoch) <= Math.abs(Number(b.epoch) - epoch) ? a : b;
   }
   function syncUi() {
-    if (!points.length) return;
-    const ct = (frameTime !== null ? frameTime : vid.currentTime);
-    const p = nearest(anchorEpoch + ct + offset);
+    if (!state.vid) return;
+    const vid = state.vid;
+    const ct = (state.frameTime !== null ? state.frameTime : vid.currentTime);
     $('#scrub').value = vid.currentTime;
-    $('#timeLab').textContent = vid.currentTime.toFixed(2) + ' / ' + (vid.duration || cfg.duration_s).toFixed(2);
+    $('#timeLab').textContent = vid.currentTime.toFixed(2) + ' / ' + (state.active ? Number(state.active.duration_s).toFixed(2) : '—');
     $('#vtime').textContent = ct.toFixed(2) + 's';
-    const cl = $('#cursorLab'); if (cl) cl.textContent = 'TV ' + ct.toFixed(2) + ' / DB ' + (ct + offset).toFixed(2);
+    const cl = $('#cursorLab'); if (cl) cl.textContent = 'TV ' + ct.toFixed(2) + ' / DB ' + (ct + state.offset).toFixed(2);
+    const p = nearest(state.startEpoch + ct + state.offset);
     if (!p) return;
-    $('#hSpeed').textContent = p.speed;
+    $('#hSpeed').textContent = PW.fmt(p.speed, 0);
     $('#hGear').textContent = p.n_gear;
     $('#hRpm').textContent = PW.fmt(p.rpm);
-    $('#hBrake').textContent = p.brake ? 'ON' : 'OFF';
-    $('#hThr').textContent = p.throttle;
-    $('#thrBar').style.width = p.throttle + '%';
-    $('#brkBar').style.width = (p.brake ? 100 : 0) + '%';
+    $('#hBrake').textContent = Number(p.brake) > 0 ? 'ON' : 'OFF';
+    $('#hThr').textContent = PW.fmt(p.throttle, 0);
+    $('#thrBar').style.width = Math.max(0, Math.min(100, Number(p.throttle) || 0)) + '%';
+    $('#brkBar').style.width = Math.max(0, Math.min(100, Number(p.brake) || 0)) + '%';
     $('#drsLamp').classList.toggle('on', Number(p.drs) >= 10);
     $('#hDrs').textContent = Number(p.drs) >= 10 ? 'OPEN' : 'CLOSED';
-    const cs = ct;
-    if (charts.speed) charts.speed.setOption({ series: [
-      { id: 'speed', markLine: { animation: false, data: [{ xAxis: cs }] } },
-      { id: 'cursor', data: [[cs, p.speed]] }
+    if (state.charts.speed) state.charts.speed.setOption({ series: [
+      { id: 'speed', markLine: { animation: false, data: [{ xAxis: ct }] } },
+      { id: 'cursor', data: [[ct, p.speed]] }
     ] }, { lazyUpdate: false });
-    if (charts.gear) charts.gear.setOption({ series: [
-      { id: 'gear', markLine: { animation: false, data: [{ xAxis: cs }] } }
+    if (state.charts.gear) state.charts.gear.setOption({ series: [
+      { id: 'gear', markLine: { animation: false, data: [{ xAxis: ct }] } }
     ] }, { lazyUpdate: false });
   }
 
-  function drawVideoCharts() {
-    const xs = points.map(p => Number(p.epoch) - anchorEpoch - offset);
-    const speed = points.map((p, i) => [xs[i], p.speed]);
-    const rpm = points.map((p, i) => [xs[i], p.rpm]);
-    const gear = points.map((p, i) => [xs[i], p.n_gear]);
-    const thr = points.map((p, i) => [xs[i], p.throttle]);
-    const brake = points.map((p, i) => [xs[i], p.brake ? 100 : 0]);
-    const maxX = cfg.duration_s + 1;
+  function drawCharts(c) {
+    const xs = state.points.map(p => Number(p.epoch) - state.startEpoch - state.offset);
+    const speed = state.points.map((p, i) => [xs[i], p.speed]);
+    const rpm = state.points.map((p, i) => [xs[i], p.rpm]);
+    const gear = state.points.map((p, i) => [xs[i], p.n_gear]);
+    const thr = state.points.map((p, i) => [xs[i], p.throttle]);
+    const brake = state.points.map((p, i) => [xs[i], p.brake ? 100 : 0]);
+    const xMin = -2 - state.offset;
+    const xMax = Number(c.duration_s) + 1;
     const common = {
-      grid: { left: 44, right: 44, top: 16, bottom: 22 },
-      xAxis: PW.axisX({ min: -1.2, max: maxX, axisLabel: { color: '#7E8794', fontSize: 9, formatter: v => v.toFixed(0) + 's' } })
+      grid: { left: 40, right: 40, top: 12, bottom: 20 },
+      xAxis: PW.axisX({ min: xMin, max: xMax, axisLabel: { color: '#7E8794', fontSize: 9, formatter: v => v.toFixed(0) + 's' } })
     };
-    charts.speed = PW.chart('speedChart', PW.baseChart(Object.assign({}, common, {
+    if (state.charts.speed) state.charts.speed.dispose();
+    if (state.charts.gear) state.charts.gear.dispose();
+    state.charts.speed = PW.chart('speedChart', PW.baseChart(Object.assign({}, common, {
       tooltip: { trigger: 'axis', axisPointer: { type: 'cross', lineStyle: { color: '#5F6875' } }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 10 } },
       yAxis: [PW.axisY('km/h', { min: 0, max: 360 }), PW.axisY('rpm', { min: 0, max: 15000, splitLine: { show: false } })],
       series: [
@@ -126,7 +220,7 @@
         { id: 'cursor', type: 'scatter', data: [], symbolSize: 7, z: 20, silent: true, itemStyle: { color: '#fff', borderColor: '#E10600', borderWidth: 2 } }
       ]
     })));
-    charts.gear = PW.chart('gearChart', PW.baseChart(Object.assign({}, common, {
+    state.charts.gear = PW.chart('gearChart', PW.baseChart(Object.assign({}, common, {
       tooltip: { trigger: 'axis', axisPointer: { type: 'cross', lineStyle: { color: '#5F6875' } }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 10 } },
       yAxis: [PW.axisY('gear', { min: 0, max: 8, splitLine: { show: false } }), PW.axisY('%', { min: 0, max: 100, splitLine: { show: false } })],
       series: [
@@ -135,19 +229,14 @@
         { id: 'brk', name: 'BRAKE', type: 'line', step: 'end', data: brake, yAxisIndex: 1, smooth: false, showSymbol: false, lineStyle: { width: 1, color: '#E10600' } }
       ]
     })));
-    const seekByPixel = (el, ev) => {
-      const rect = el.getBoundingClientRect();
-      const px = ev.clientX - rect.left;
-      const sec = charts.speed.convertFromPixel({ gridIndex: 0 }, [px, 0])[0];
-      if (isFinite(sec)) { vid.currentTime = Math.max(0, Math.min(cfg.duration_s, sec)); syncUi(); }
-    };
-    ['speedChart', 'gearChart'].forEach(id => document.getElementById(id).addEventListener('click', e => seekByPixel(document.getElementById(id), e)));
   }
 
-  async function loadQ1() {
+  async function loadQ1(c) {
+    if (!c) c = state.active;
+    if (!c) return;
     const a = Number($('#lapFrom').value), b = Number($('#lapTo').value);
     try {
-      const d = await PW.api('/api/q1?session_id=3&driver_id=1&lap_from=' + a + '&lap_to=' + b);
+      const d = await PW.api('/api/q1?session_id=' + c.session_id + '&driver_id=' + c.driver_id + '&lap_from=' + a + '&lap_to=' + b);
       if (d.row) {
         $('#q1Speed').innerHTML = PW.fmt(d.row.avg_speed_kmh, 1) + '<small>km/h</small>';
         $('#q1Rpm').textContent = PW.fmt(d.row.max_rpm);
@@ -157,23 +246,24 @@
     } catch (e) { console.error(e); }
   }
 
-  async function loadQualifying() {
+  async function loadQualifying(c) {
+    if (!state.active) return;
     setSubtab('q2');
     const sid = Number($('#qualiSession').value);
     try {
       const d = await PW.api('/api/q2?session_id=' + sid);
       const rows = d.rows || [];
       $('#q2Tag').textContent = rows.length + ' drivers';
-      if (charts.loss) charts.loss.dispose();
-      charts.loss = PW.chart('lossChart', PW.baseChart({
-        grid: { left: 44, right: 14, top: 18, bottom: 30 },
-        xAxis: PW.axisX({ type: 'category', data: rows.map(r => r.code), axisLabel: { color: '#7E8794', fontSize: 9 } }),
+      if (state.charts.loss) state.charts.loss.dispose();
+      state.charts.loss = PW.chart('lossChart', PW.baseChart({
+        grid: { left: 44, right: 12, top: 10, bottom: 24 },
+        xAxis: PW.axisX({ type: 'category', data: rows.map(r => r.code), axisLabel: { color: '#7E8794', fontSize: 8 } }),
         yAxis: PW.axisY('%'),
         tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 10 } },
         series: [
-          { name: 'S1', type: 'bar', data: rows.map(r => r.loss1), itemStyle: { color: '#F5A623' }, barMaxWidth: 8 },
-          { name: 'S2', type: 'bar', data: rows.map(r => r.loss2), itemStyle: { color: '#6F8FB8' }, barMaxWidth: 8 },
-          { name: 'S3', type: 'bar', data: rows.map(r => r.loss3), itemStyle: { color: '#E10600' }, barMaxWidth: 8 }
+          { name: 'S1', type: 'bar', data: rows.map(r => r.loss1), itemStyle: { color: '#F5A623' }, barMaxWidth: 7 },
+          { name: 'S2', type: 'bar', data: rows.map(r => r.loss2), itemStyle: { color: '#6F8FB8' }, barMaxWidth: 7 },
+          { name: 'S3', type: 'bar', data: rows.map(r => r.loss3), itemStyle: { color: '#E10600' }, barMaxWidth: 7 }
         ]
       }));
       PW.table('sectorTable', [
@@ -196,9 +286,11 @@
     } catch (e) { console.error(e); }
   }
 
-  async function loadSafety() {
+  async function loadSafety(c) {
+    if (!c) c = state.active;
+    if (!c) return;
     try {
-      const d = await PW.api('/api/q5?session_id=3&driver_id=1');
+      const d = await PW.api('/api/q5?session_id=' + c.session_id + '&driver_id=' + c.driver_id);
       const rows = d.rows || [];
       const vals = {}; rows.forEach(r => vals[r.phase] = r);
       const fmt = (r) => r && r.samples ? '<span class="mono">' + PW.fmt(r.avg_throttle, 0) + '%</span><div class="tiny dim">刹车 ' + PW.fmt(r.brake_pct, 0) + '%</div>' : '—';
@@ -206,15 +298,15 @@
       $('#q5d').innerHTML = fmt(vals['安全车中']);
       $('#q5a').innerHTML = fmt(vals['后 30 s']);
       $('#q5Note').textContent = '窗口 ' + d.window.start.slice(11, 19) + ' → ' + (d.window.end || '').slice(11, 19) + ' UTC · 第 ' + (d.window.lap || '?') + ' 圈';
-      if (charts.q5) charts.q5.dispose();
-      charts.q5 = PW.chart('q5Chart', PW.baseChart({
-        grid: { left: 40, right: 12, top: 14, bottom: 24 },
+      if (state.charts.q5) state.charts.q5.dispose();
+      state.charts.q5 = PW.chart('q5Chart', PW.baseChart({
+        grid: { left: 40, right: 12, top: 10, bottom: 20 },
         xAxis: PW.axisX({ type: 'category', data: rows.map(r => r.phase), axisLabel: { color: '#7E8794', fontSize: 9 } }),
         yAxis: PW.axisY('%'),
         tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 10 } },
         series: [
-          { name: 'THROTTLE', type: 'bar', data: rows.map(r => r.avg_throttle), itemStyle: { color: '#00D26A' }, barMaxWidth: 22 },
-          { name: 'BRAKE', type: 'bar', data: rows.map(r => r.brake_pct), itemStyle: { color: '#E10600' }, barMaxWidth: 22 }
+          { name: 'THROTTLE', type: 'bar', data: rows.map(r => r.avg_throttle), itemStyle: { color: '#00D26A' }, barMaxWidth: 20 },
+          { name: 'BRAKE', type: 'bar', data: rows.map(r => r.brake_pct), itemStyle: { color: '#E10600' }, barMaxWidth: 20 }
         ]
       }));
       PW.table('q5Table', [
@@ -228,10 +320,8 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
-    initTabs();
-    $('#q1Btn').onclick = loadQ1;
     initQSubtabs();
-    try { await initVideo(); } catch (e) { console.error(e); $('#syncTag').textContent = '视频初始化失败'; }
-    loadQ1();
+    $('#q1Btn').onclick = () => loadQ1(state.active);
+    try { await init(); } catch (e) { console.error(e); }
   });
 })();

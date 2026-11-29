@@ -2,10 +2,15 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   let seriesChart = null, tradeChart = null;
+  const params = new URLSearchParams(location.search);
+  let sessionId = Number(params.get('session_id') || 3);
 
   async function init() {
     const dd = await PW.api('/api/drivers');
-    $('#driver').innerHTML = dd.drivers.map(d => '<option value="' + d.driver_id + '"' + (d.code === 'VER' ? ' selected' : '') + '>' + d.code + ' · ' + PW.esc(d.constructor) + '</option>').join('');
+    const wantDriver = Number(params.get('driver_id') || 0);
+    $('#driver').innerHTML = dd.drivers.map(d => '<option value="' + d.driver_id + '"' + ((wantDriver ? d.driver_id === wantDriver : d.code === 'VER') ? ' selected' : '') + '>' + d.code + ' · ' + PW.esc(d.constructor) + '</option>').join('');
+    if (params.get('query')) $('#query').value = params.get('query');
+    if (params.get('lap')) $('#lap').value = params.get('lap');
     $('#runBtn').onclick = run;
     $('#query').onchange = syncControls;
     $('#layer').onchange = syncControls;
@@ -33,7 +38,7 @@
     const seconds = Number($('#seconds').value);
     $('#runBtn').disabled = true;
     try {
-      const d = await PW.api('/api/experiments/run?query=' + query + '&session_id=3&driver_id=' + driver +
+      const d = await PW.api('/api/experiments/run?query=' + query + '&session_id=' + sessionId + '&driver_id=' + driver +
         '&lap=' + lap + '&seconds=' + seconds + '&index=' + index + '&layer=' + layer);
       const p = d.plan || {};
       $('#planTag').textContent = d.query + ' / ' + (d.layer || '-') + ' / ' + (d.index || '-');

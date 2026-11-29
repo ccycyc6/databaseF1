@@ -1,7 +1,8 @@
-"""Calibrate the onboard video anchor against the PostgreSQL 5 Hz telemetry.
+"""Build the three-case video configuration from PostgreSQL telemetry.
 
-The clip is 29.17 s long.  We align video 19.4 s (50 m board / turn-in) with
-the heavy braking point of VER's lap 40 at Barcelona.
+Case 1 (ANT, Spain L53) and case 2 (RUS, Bahrain L38) use fixed telemetry
+windows; case 3 (VER, Spain L40) is calibrated at video 19.4 s (50 m board /
+turn-in) against the heavy braking point.  Output: data/processed/video_config.json.
 """
 from __future__ import annotations
 
@@ -60,19 +61,46 @@ def main() -> int:
             break
     brake_ts = rows[brake_i]["ts"]
     start_ts = brake_ts.timestamp() - ANCHOR_SEC
+    cases = [
+        {
+            "id": "hard", "index": 1, "title": "硬故障",
+            "subtitle": "西班牙站 · L53 · 油压故障",
+            "session_id": 3, "driver_id": 7, "driver_code": "ANT", "driver_number": 12,
+            "video": "/static/video/spain_antonelli_oil.mp4", "duration_s": 15.0,
+            "start_ts": "2025-06-01T14:16:36.500+00:00", "offset_s": 0.0, "anchor_sec": 9.0,
+            "lap_from": 53, "lap_to": 53, "quali_session": 6,
+            "tag": "OIL PRESSURE", "fault": "PU 油压丢失 · retired=true", "theme": "red", "pu_driver": 7,
+        },
+        {
+            "id": "soft", "index": 2, "title": "软故障",
+            "subtitle": "巴林站 · L38 · 电子系统",
+            "session_id": 1, "driver_id": 19, "driver_code": "RUS", "driver_number": 63,
+            "video": "/static/video/bahrain_russell_electronics.mp4", "duration_s": 12.266667,
+            "start_ts": "2025-04-13T16:08:36.135+00:00", "offset_s": 0.0, "anchor_sec": 6.0,
+            "lap_from": 38, "lap_to": 38, "quali_session": 4,
+            "tag": "CE / SENSOR", "fault": "控制电子异常 · finished P2", "theme": "amber", "pu_driver": 19,
+        },
+        {
+            "id": "chain", "index": 3, "title": "连锁反应",
+            "subtitle": "西班牙站 · L61 · 安全车重启",
+            "session_id": SESSION_ID, "driver_id": DRIVER_ID, "driver_code": code, "driver_number": 1,
+            "video": "/static/video/spain_ver_sc_restart.mp4", "duration_s": VIDEO_DURATION,
+            "start_ts": datetime.fromtimestamp(start_ts, tz=timezone.utc).isoformat(timespec="milliseconds"),
+            "offset_s": -0.8, "anchor_sec": ANCHOR_SEC,
+            "lap_from": LAP, "lap_to": LAP, "quali_session": 6,
+            "tag": "SC RESTART", "fault": "安全车重启 · 冷胎救车", "theme": "green", "pu_driver": DRIVER_ID,
+            "brake_ts": brake_ts.isoformat(timespec="milliseconds"),
+            "straight_sec": round(best[0] * 0.2, 1),
+        },
+    ]
     cfg = {
-        "session_id": SESSION_ID,
-        "driver_id": DRIVER_ID,
-        "driver_code": code,
-        "lap": LAP,
-        "video": "/static/video/spain_2025_r_sc_restart.mp4",
-        "start_ts": datetime.fromtimestamp(start_ts, tz=timezone.utc).isoformat(timespec="milliseconds"),
-        "brake_ts": brake_ts.isoformat(timespec="milliseconds"),
-        "duration_s": VIDEO_DURATION,
-        "anchor_sec": ANCHOR_SEC,
-        "offset_s": -0.8,
-        "straight_sec": round(best[0] * 0.2, 1),
-        "note": "video 19.4 s turn-in (50 m board) aligned to VER lap 40 heavy braking; default -0.8 s decoder/playback compensation, +/-2 s slider",
+        "cases": cases,
+        "session_id": SESSION_ID, "driver_id": DRIVER_ID, "driver_code": code,
+        "video": "/static/video/spain_ver_sc_restart.mp4",
+        "start_ts": cases[-1]["start_ts"],
+        "duration_s": VIDEO_DURATION, "anchor_sec": ANCHOR_SEC, "offset_s": -0.8,
+        "expected_brake_sec": ANCHOR_SEC,
+        "note": "3-case progressive demo; fixed anchors, no slider",
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")

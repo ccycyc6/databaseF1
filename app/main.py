@@ -92,17 +92,17 @@ def architecture_page():
 
 @app.get("/m1")
 def legacy_m1():
-    return RedirectResponse("/", status_code=307)
+    return RedirectResponse("/architecture", status_code=307)
 
 
 @app.get("/m2")
 def legacy_m2():
-    return RedirectResponse("/", status_code=307)
+    return RedirectResponse("/?case=chain", status_code=307)
 
 
 @app.get("/m3")
 def legacy_m3():
-    return RedirectResponse("/", status_code=307)
+    return RedirectResponse("/?tab=qualifying", status_code=307)
 
 
 @app.get("/m4")
@@ -127,7 +127,7 @@ def help_page():
 
 @app.get("/demo/video")
 def video_page():
-    return RedirectResponse("/?tab=telemetry", status_code=307)
+    return RedirectResponse("/?case=chain", status_code=307)
 
 
 @app.get("/api/health")
@@ -140,8 +140,11 @@ def _video_config():
     cfg = _read_json(config.PROC_DIR / "video_config.json", None)
     if cfg:
         return cfg
-    return {"session_id": 3, "driver_id": 1, "driver_code": "VER",
-            "video": "/static/video/spain_2025_r_sc_restart.mp4",
+    cfg = _read_json(config.ROOT / "app" / "video_cases.json", None)
+    if cfg:
+        return cfg
+    return {"cases": [], "session_id": 3, "driver_id": 1, "driver_code": "VER",
+            "video": "/static/video/spain_ver_sc_restart.mp4",
             "start_ts": None, "duration_s": 29.17, "anchor_sec": 19.4, "offset_s": -0.8,
             "expected_brake_sec": 19.4, "note": "run etl/find_video_anchor.py to calibrate"}
 
@@ -250,9 +253,22 @@ def telemetry(session_id: int, driver_id: int, lap_from: int = 2, lap_to: int | 
 
 @app.get("/api/telemetry/window")
 def telemetry_window(session_id: int, driver_id: int, start_ts: str, seconds: float = 29.2,
-                     max_points: int = 3000):
+                     max_points: int = 3000, layer: str = "aligned"):
     t0 = datetime.fromisoformat(start_ts.replace("Z", "+00:00"))
     t1 = t0 + timedelta(seconds=seconds)
+    if layer == "archive":
+        rows, rendered = db.fetch_all("""
+            SELECT ts_5s AS ts, avg_speed AS speed, avg_rpm AS rpm, gear_mode AS n_gear,
+                   avg_throttle AS throttle, round(brake_ratio * 100) AS brake, 0 AS drs,
+                   extract(epoch FROM ts_5s) AS epoch
+            FROM f1.telemetry_archive
+            WHERE session_id = %(session_id)s AND driver_id = %(driver_id)s
+              AND ts_5s >= %(t0)s AND ts_5s < %(t1)s
+            ORDER BY ts_5s
+            LIMIT %(limit)s
+        """, {"session_id": session_id, "driver_id": driver_id, "t0": t0, "t1": t1, "limit": max_points})
+        return {"points": rows, "sql": rendered, "t0": t0.isoformat(), "t1": t1.isoformat(), "layer": "archive",
+                "_db_meta": _meta("Index Scan", "telemetry_archive", 0, len(rows), 0, rendered)}
     rows, rendered = db.fetch_all("""
         SELECT ts, speed, rpm, n_gear, throttle, brake, drs,
                extract(epoch FROM ts) AS epoch
@@ -262,7 +278,7 @@ def telemetry_window(session_id: int, driver_id: int, start_ts: str, seconds: fl
         ORDER BY ts
         LIMIT %(limit)s
     """, {"session_id": session_id, "driver_id": driver_id, "t0": t0, "t1": t1, "limit": max_points})
-    return {"points": rows, "sql": rendered, "t0": t0.isoformat(), "t1": t1.isoformat(),
+    return {"points": rows, "sql": rendered, "t0": t0.isoformat(), "t1": t1.isoformat(), "layer": "aligned",
             "_db_meta": _meta("Index Only Scan", f"telemetry_aligned_p{session_id}", 0, len(rows), 0, rendered)}
 
 

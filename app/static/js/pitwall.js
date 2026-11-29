@@ -3,6 +3,7 @@ const PW = (() => {
   let dbVersion = 'PG 16';
   let lastMeta = null;
   let lastPayload = null;
+  let labUrl = null;
 
   const esc = (s) => String(s === null || s === undefined ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -45,9 +46,11 @@ const PW = (() => {
       '<div class="pgbar" id="pgbar">' +
       '<div class="state"><span class="dot"></span><span class="mono" id="pgDb">' + dbVersion + '</span></div>' +
       '<div class="msg" id="pgMsg">ready</div>' +
+      '<button id="pgLab" style="display:none">下钻实验台</button>' +
       '<button id="pgBtn">SQL / 执行计划</button></div>' +
       '<div class="pgdrawer" id="pgDrawer"><div class="dh"><span id="pgDrawerTitle">最近一次查询</span>' +
       '<button class="btn sm quiet" id="pgClose">关闭</button></div><pre id="pgSql">—</pre></div>');
+    document.getElementById('pgLab').onclick = () => { if (labUrl) location.href = labUrl; };
     document.getElementById('pgBtn').onclick = () => {
       const d = document.getElementById('pgDrawer');
       d.classList.toggle('open');
@@ -66,6 +69,12 @@ const PW = (() => {
       try { txt += '\n\n-- EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\n' + JSON.stringify(lastPayload.plan, null, 2).slice(0, 12000); } catch (e) {}
     }
     pre.textContent = txt;
+  }
+
+  function setLabLink(url) {
+    labUrl = url;
+    const b = document.getElementById('pgLab');
+    if (b) b.style.display = url ? '' : 'none';
   }
 
   function setMeta(meta, payload) {
@@ -170,5 +179,5 @@ const PW = (() => {
     health();
   }
   document.addEventListener('DOMContentLoaded', init);
-  return { api, baseChart, axisX, axisY, chart, table, fmt, esc, setMeta, init, get dbVersion() { return dbVersion; } };
+  return { api, baseChart, axisX, axisY, chart, table, fmt, esc, setMeta, setLabLink, init, get dbVersion() { return dbVersion; } };
 })();

@@ -29,6 +29,10 @@ RAW = ROOT / "data" / "raw"
 
 COUNTRIES = [("Bahrain", 4), ("Japan", 3), ("Spain", 9)]
 RACE_DRIVER_COUNT = 10
+# Demo requires both Spain stories in the same 10-driver telemetry set:
+#   #12 ANT (lap-53 oil-pressure retirement) and #1 VER (SC-restart video).
+# VER is P10, so keep top 8 + ANT + VER = 10 to preserve the 10-driver budget.
+SPAIN_CASE_DRIVERS = [12, 1]
 ENDPOINTS = ["drivers", "laps", "stints", "pit", "position", "weather", "race_control", "session_result"]
 
 session = requests.Session()
@@ -147,6 +151,9 @@ def main() -> int:
             result = pd.read_parquet(sdir / "session_result.parquet")
             result = result.dropna(subset=["position"]).sort_values("position")
             top = [int(x) for x in result.head(RACE_DRIVER_COUNT).driver_number]
+            if s.country == "Spain":
+                keep = top[:8] + [n for n in SPAIN_CASE_DRIVERS if n not in top[:8]]
+                top = keep[:RACE_DRIVER_COUNT]
             telemetry_drivers[str(key)] = top
             cdir = sdir / "car_data"
             cdir.mkdir(parents=True, exist_ok=True)

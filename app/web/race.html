@@ -11,18 +11,27 @@
     <div>
       <div class="kicker">TELEMETRY / LAP / SAFETY CAR</div>
       <h1>赛道复盘台</h1>
-      <div class="desc">2025 西班牙站正赛 · VER 车载 · 5 Hz 对齐层 · 单页工作区</div>
+      <div class="desc" id="caseDesc">2025 西班牙站 · 硬故障 / 软故障 / 连锁反应 · 5 Hz 对齐层</div>
     </div>
-    <div class="pw-actions"><a class="btn sm" href="/architecture">数据字典</a><a class="btn sm primary" href="/lab">内核实验室</a></div>
+    <div class="pw-actions">
+      <div class="case-switch" id="caseSwitch">
+        <button class="case-btn active" data-case="hard">01 硬故障</button>
+        <button class="case-btn" data-case="soft">02 软故障</button>
+        <button class="case-btn" data-case="chain">03 连锁反应</button>
+      </div>
+      <a class="btn sm" id="puLink" href="/pu?driver=7">PU 台账</a>
+      <a class="btn sm" id="labLink" href="/lab">剖析 SQL</a>
+      <a class="btn sm quiet" href="/architecture">数据字典</a>
+    </div>
   </div>
 
   <div class="grid-race race-grid">
     <section class="panel video-panel">
-      <div class="panel-h"><span><b>车载视频</b> · 2025 SPAIN / ROUND 9</span><span class="tag red">FIXED SYNC</span></div>
+      <div class="panel-h"><span><b>车载视频</b> · <span id="videoTitle">2025 SPAIN / ROUND 9</span></span><span class="tag" id="caseTag">01 HARD</span></div>
       <div class="video-wrap">
         <div class="video-stage">
-          <video id="vid" src="/static/video/spain_2025_r_sc_restart.mp4" muted playsinline preload="auto"></video>
-          <div class="video-overlay"><span>ONBOARD · VER</span><span id="vtime">00:00.00</span></div>
+          <video id="vid" muted playsinline autoplay preload="auto"></video>
+          <div class="video-overlay"><span id="vDriver">ONBOARD · ANT</span><span id="vtime">00:00.00</span></div>
         </div>
         <div class="video-ctrl">
           <button class="btn sm primary" id="playBtn">播放</button>
@@ -52,6 +61,12 @@
 
       <div class="race-side-body">
         <section class="tab-panel active" id="tab-telemetry">
+          <div class="layer-row">
+            <span class="mono tiny dim">DATA LAYER</span>
+            <button class="layer-btn active" data-layer="aligned">5 Hz aligned</button>
+            <button class="layer-btn" data-layer="archive">0.2 Hz archive</button>
+            <span class="tiny dim" id="layerHint">25:1 降采样 · 曲线更稀疏</span>
+          </div>
           <div class="stats-strip compact">
             <div class="item"><div class="k">AVG SPEED</div><div class="v" id="q1Speed">—<small>km/h</small></div></div>
             <div class="item"><div class="k">MAX RPM</div><div class="v" id="q1Rpm">—</div></div>

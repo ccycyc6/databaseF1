@@ -2,18 +2,21 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   let lastPayload = null, chart = null;
+  const params = new URLSearchParams(location.search);
+  const wantDriver = Number(params.get('driver') || 0);
 
   async function init() {
     const [dd, ss] = await Promise.all([PW.api('/api/drivers'), PW.api('/api/sessions')]);
     $('#fDriver').innerHTML = dd.drivers.map(d => '<option value="' + d.driver_id + '"' + (d.code === 'VER' ? ' selected' : '') + '>' + d.code + ' · ' + PW.esc(d.constructor) + '</option>').join('');
     $('#fRace').innerHTML = ss.sessions.filter(s => s.session_type === 'R').map(s => '<option value="' + s.session_id + '"' + (s.session_id === 3 ? ' selected' : '') + '>' + PW.esc(s.race_name) + '</option>').join('');
+    if (wantDriver) $('#fDriver').value = String(wantDriver);
     $('#puForm').onsubmit = (e) => { e.preventDefault(); submit(formPayload()); };
     $('#dupBtn').onclick = () => submit(lastPayload || formPayload());
     $('#resetBtn').onclick = resetDemo;
     $('#roBtn').onclick = testReadonly;
     $('#fDriver').onchange = () => loadLedger(Number($('#fDriver').value));
     await refreshAll();
-    await loadLedger(1);
+    await loadLedger(Number($('#fDriver').value));
   }
 
   function formPayload() {
