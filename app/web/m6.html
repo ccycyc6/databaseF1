@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M6 系统帮助与数据字典 · F1‑TPUR</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body>
+<div id="topbar"></div>
+<main class="shell">
+  <div class="page-head">
+    <div>
+      <div class="kicker">Module 06 · Help · Data Dictionary · ER</div>
+      <h1>系统帮助：12 张表、8 条查询、3 个角色 <small>M6</small></h1>
+      <p class="sub">答辩时被问到表结构、权限、备份或“为什么这样建”，都从这里回答；详细 ER 图与字段说明不用挤在 PPT 里。</p>
+    </div>
+    <div class="head-actions"><a class="btn" href="/">返回总览</a><a class="btn primary" href="/demo/video">▶ 车载同步</a></div>
+  </div>
+
+  <section class="grid g4">
+    <div class="card stat"><div class="k">核心表</div><div class="v">12</div><div class="m">3NF · 遥测表分区</div></div>
+    <div class="card stat teal"><div class="k">场次 / 车手</div><div class="v" id="stSess">—</div><div class="m">2025 · 3 站 ×（R+Q）</div></div>
+    <div class="card stat acc"><div class="k">覆盖查询</div><div class="v">8</div><div class="m">Q1–Q8 全部可复现</div></div>
+    <div class="card stat gold"><div class="k">RPO / RTO</div><div class="v">24h / 4h</div><div class="m">每日全量 + 每小时增量</div></div>
+  </section>
+
+  <section class="card mt16">
+    <div class="card-h"><h3>E‑R 图（12 表）</h3><span class="tag">1:N · 25:1 派生</span></div>
+    <div style="overflow:auto"><svg id="erSvg" viewBox="0 0 1200 640" style="width:100%;min-width:880px;height:auto;display:block"></svg></div>
+  </section>
+
+  <section class="card mt16">
+    <div class="card-h"><h3>数据字典</h3><span class="tag">字段 · 约束 · 说明</span></div>
+    <div class="help-grid" id="dictGrid"></div>
+  </section>
+
+  <section class="grid g23 mt16">
+    <div class="card">
+      <div class="card-h"><h3>Q1–Q8 与考点</h3><span class="tag">课程覆盖</span></div>
+      <div id="qTable"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>角色与权限</h3><span class="tag">最小权限</span></div>
+      <div id="roleList"></div>
+      <div class="notice" style="margin-top:12px"><b>现场验证：</b><span class="mono">psql -U f1_ro -d f1_tpur</span>，执行 <span class="mono">DELETE FROM f1.pu_failure_event;</span> 应返回 <span class="mono">permission denied</span>。</div>
+    </div>
+  </section>
+
+  <section class="grid g3 mt16">
+    <div class="card">
+      <div class="card-h"><h3>备份与恢复</h3><span class="tag">ops</span></div>
+      <div class="timeline">
+        <div class="item"><div class="t">每日全量</div><div class="d">pg_dump -Fc f1_tpur → f1_tpur_YYYYMMDD.dump</div></div>
+        <div class="item"><div class="t">每小时增量</div><div class="d">WAL 归档 / 逻辑增量（课程环境用脚本模拟）</div></div>
+        <div class="item"><div class="t">演练</div><div class="d">createdb + pg_restore，目标 RTO ≤ 4 h</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>性能与索引</h3><span class="tag">Q1 / Q5 / Q7</span></div>
+      <div class="kv">
+        <div class="k">常用检索 P95</div><div class="v">&lt; 2 s</div>
+        <div class="k">归档层查询</div><div class="v">&lt; 500 ms</div>
+        <div class="k">5 Hz 索引</div><div class="v">BRIN(ts) + 覆盖 B-tree</div>
+        <div class="k">归档索引</div><div class="v">覆盖索引 + BRIN</div>
+        <div class="k">分区键</div><div class="v">session_id (p1/p2/p3)</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>可复现与局限</h3><span class="tag">honest</span></div>
+      <p class="hint">公开数据只有约 3.7 Hz，真实 F1 车载 ECU 可达 240 Hz；本课题定位是“对齐与存储方法验证”，不是高保真复现。范围收敛在 3 站 × 10 车手遥测。</p>
+      <div class="notice"><b>复现命令：</b><br><span class="mono">python etl/fetch_openf1.py</span><br><span class="mono">python etl/build_db.py</span><br><span class="mono">uvicorn app.main:app --port 8000</span></div>
+    </div>
+  </section>
+
+  <section class="card mt16">
+    <div class="card-h"><h3>表大小</h3><span class="tag">pg_total_relation_size</span></div>
+    <div id="sizeTable"></div>
+  </section>
+
+  <div class="footer"><div>M6 · 系统帮助与数据字典</div><div>F1‑TPUR v2.0 · PostgreSQL 16</div></div>
+</main>
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/js/common.js"></script>
+<script src="/static/js/m6.js"></script>
+</body></html>

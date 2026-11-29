@@ -1,0 +1,376 @@
+{
+  "tables": [
+    {
+      "name": "constructor",
+      "cn": "车队",
+      "cols": [
+        "constructor_id PK",
+        "name UNIQUE",
+        "pu_manufacturer",
+        "nationality"
+      ],
+      "note": "车队与 PU 厂商；PU 厂商只存这里，不重复抄到车手表。"
+    },
+    {
+      "name": "driver",
+      "cn": "车手",
+      "cols": [
+        "driver_id PK",
+        "code / number",
+        "first_name / last_name",
+        "nationality",
+        "constructor_id FK"
+      ],
+      "note": "21 位 2025 车手（含中途替补）。"
+    },
+    {
+      "name": "circuit",
+      "cn": "赛道",
+      "cols": [
+        "circuit_id PK",
+        "name / country",
+        "length_m / turns",
+        "lap_record_ms"
+      ],
+      "note": "巴林、铃鹿、加泰罗尼亚三条赛道。"
+    },
+    {
+      "name": "race_event",
+      "cn": "分站",
+      "cols": [
+        "race_id PK",
+        "season / round",
+        "race_date / laps",
+        "circuit_id FK"
+      ],
+      "note": "三站：Round 3 日本、4 巴林、9 西班牙。"
+    },
+    {
+      "name": "session",
+      "cn": "场次",
+      "cols": [
+        "session_id PK",
+        "session_type Q/R",
+        "start_time / end_time",
+        "air_temp / track_temp",
+        "rainfall / wind_speed",
+        "race_id FK",
+        "sc_windows JSONB"
+      ],
+      "note": "天气并入本表；安全车窗口用 JSONB 记录，供 Q5 使用。"
+    },
+    {
+      "name": "lap",
+      "cn": "单圈",
+      "cols": [
+        "lap_id PK",
+        "lap_number",
+        "lap_time_ms",
+        "compound / tyre_age",
+        "pit_in / pit_out",
+        "position",
+        "lap_start_ts / lap_end_ts",
+        "session_id / driver_id FK"
+      ],
+      "note": "圈速 + 圈起止时间戳，供 Q1 与遥测对齐使用。"
+    },
+    {
+      "name": "sector_time",
+      "cn": "分段",
+      "cols": [
+        "(lap_id, sector_no) PK",
+        "sector_time_ms",
+        "speed_trap"
+      ],
+      "note": "每圈 3 条，Q2 的窗口函数排名基础。"
+    },
+    {
+      "name": "pit_stop",
+      "cn": "进站",
+      "cols": [
+        "pit_id PK",
+        "lap_number",
+        "duration_ms / stationary_ms",
+        "session_id / driver_id FK"
+      ],
+      "note": "正赛进站记录。"
+    },
+    {
+      "name": "telemetry_aligned",
+      "cn": "5 Hz 对齐层",
+      "cols": [
+        "(session_id, driver_id, ts) PK",
+        "speed / rpm / n_gear",
+        "throttle / brake / drs",
+        "LIST 分区 p1/p2/p3"
+      ],
+      "note": "热表；BRIN(ts) + 覆盖索引；每点 0.2 s。"
+    },
+    {
+      "name": "telemetry_archive",
+      "cn": "0.2 Hz 归档层",
+      "cols": [
+        "(session_id, driver_id, ts_5s) PK",
+        "avg_speed / max_speed",
+        "avg_rpm / gear_mode",
+        "avg_throttle / brake_ratio"
+      ],
+      "note": "25 个 5 Hz 点聚成 1 条 5 秒记录，覆盖索引支持 Index Only Scan。"
+    },
+    {
+      "name": "pu_component_usage",
+      "cn": "部件台账",
+      "cols": [
+        "usage_id PK",
+        "component_type (6 类)",
+        "unit_no / install_date",
+        "odometer_km",
+        "driver_id / race_id FK",
+        "UNIQUE(driver, type, unit)"
+      ],
+      "note": "唯一约束防重复登记；AFTER INSERT 触发器算罚退。"
+    },
+    {
+      "name": "pu_failure_event",
+      "cn": "故障/罚退",
+      "cols": [
+        "failure_id PK",
+        "failure_mode",
+        "lap_number / retired",
+        "grid_penalty",
+        "driver_id / race_id",
+        "session_id (可空)"
+      ],
+      "note": "退赛、非退赛故障与配额罚退事件统一记录。"
+    }
+  ],
+  "queries": [
+    {
+      "id": "Q1",
+      "page": "/m2",
+      "question": "某车手第 30–35 圈平均车速、最高转速与 DRS 时长",
+      "tech": "时间范围 + 复合索引 + 时序聚合"
+    },
+    {
+      "id": "Q2",
+      "page": "/m3",
+      "question": "排位赛各车手最快圈的分段损失排名",
+      "tech": "多表连接 + GROUP BY + RANK() OVER"
+    },
+    {
+      "id": "Q3",
+      "page": "/m5",
+      "question": "指定赛道 5 秒粒度速度—时间曲线",
+      "tech": "预聚合 / 归档层 / 覆盖索引"
+    },
+    {
+      "id": "Q4",
+      "page": "/m4",
+      "question": "各 PU 厂商部件更换、故障与罚退排名",
+      "tech": "多表连接 + 聚合 + 物化视图"
+    },
+    {
+      "id": "Q5",
+      "page": "/m2",
+      "question": "安全车前 / 中 / 后油门与刹车窗口对比",
+      "tech": "时间窗口对齐 + BETWEEN"
+    },
+    {
+      "id": "Q6",
+      "page": "/m3",
+      "question": "三站圈时标准差最小的 5 名车手",
+      "tech": "STDDEV + HAVING + 子查询"
+    },
+    {
+      "id": "Q7",
+      "page": "/m5",
+      "question": "归档层 5 秒速度与档位分布 + 索引前后执行计划",
+      "tech": "分区裁剪 + 覆盖索引 + EXPLAIN ANALYZE"
+    },
+    {
+      "id": "Q8",
+      "page": "/m4",
+      "question": "录入第 5 台 ICE，自动生成 10 位罚退",
+      "tech": "事务 ACID + 触发器 + 唯一约束"
+    }
+  ],
+  "roles": [
+    {
+      "name": "f1_app",
+      "desc": "后端读写账号，仅授予 f1 schema 的 SELECT/INSERT/UPDATE/DELETE 与序列权限。"
+    },
+    {
+      "name": "f1_ro",
+      "desc": "体育记者只读账号，仅 SELECT；Q8 演示中 DELETE 会被 PostgreSQL 直接拒绝。"
+    },
+    {
+      "name": "postgres",
+      "desc": "超级管理员，仅用于建库、备份、演示时的 SET ROLE 与 REFRESH。"
+    }
+  ],
+  "er": {
+    "nodes": [
+      {
+        "id": "constructor",
+        "x": 40,
+        "y": 40,
+        "w": 160,
+        "h": 62
+      },
+      {
+        "id": "driver",
+        "x": 260,
+        "y": 40,
+        "w": 170,
+        "h": 62
+      },
+      {
+        "id": "circuit",
+        "x": 40,
+        "y": 180,
+        "w": 160,
+        "h": 62
+      },
+      {
+        "id": "race_event",
+        "x": 40,
+        "y": 320,
+        "w": 170,
+        "h": 62
+      },
+      {
+        "id": "session",
+        "x": 270,
+        "y": 320,
+        "w": 170,
+        "h": 62
+      },
+      {
+        "id": "lap",
+        "x": 500,
+        "y": 320,
+        "w": 160,
+        "h": 62
+      },
+      {
+        "id": "sector_time",
+        "x": 720,
+        "y": 320,
+        "w": 160,
+        "h": 62
+      },
+      {
+        "id": "pit_stop",
+        "x": 500,
+        "y": 460,
+        "w": 160,
+        "h": 62
+      },
+      {
+        "id": "telemetry_aligned",
+        "x": 720,
+        "y": 40,
+        "w": 190,
+        "h": 76
+      },
+      {
+        "id": "telemetry_archive",
+        "x": 970,
+        "y": 40,
+        "w": 190,
+        "h": 76
+      },
+      {
+        "id": "pu_component_usage",
+        "x": 270,
+        "y": 180,
+        "w": 200,
+        "h": 76
+      },
+      {
+        "id": "pu_failure_event",
+        "x": 40,
+        "y": 470,
+        "w": 200,
+        "h": 76
+      }
+    ],
+    "edges": [
+      [
+        "constructor",
+        "driver",
+        "1:N"
+      ],
+      [
+        "circuit",
+        "race_event",
+        "1:N"
+      ],
+      [
+        "race_event",
+        "session",
+        "1:N"
+      ],
+      [
+        "session",
+        "lap",
+        "1:N"
+      ],
+      [
+        "driver",
+        "lap",
+        "1:N"
+      ],
+      [
+        "lap",
+        "sector_time",
+        "1:N"
+      ],
+      [
+        "session",
+        "pit_stop",
+        "1:N"
+      ],
+      [
+        "driver",
+        "pit_stop",
+        "1:N"
+      ],
+      [
+        "session",
+        "telemetry_aligned",
+        "1:N"
+      ],
+      [
+        "driver",
+        "telemetry_aligned",
+        "1:N"
+      ],
+      [
+        "telemetry_aligned",
+        "telemetry_archive",
+        "25:1"
+      ],
+      [
+        "driver",
+        "pu_component_usage",
+        "1:N"
+      ],
+      [
+        "driver",
+        "pu_failure_event",
+        "1:N"
+      ],
+      [
+        "race_event",
+        "pu_component_usage",
+        "1:N"
+      ],
+      [
+        "race_event",
+        "pu_failure_event",
+        "1:N"
+      ]
+    ]
+  }
+}

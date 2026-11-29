@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M4 动力单元可靠性 · F1‑TPUR</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body>
+<div id="topbar"></div>
+<main class="shell">
+  <div class="page-head">
+    <div>
+      <div class="kicker">Module 04 · Power Unit Reliability · Q4 / Q8</div>
+      <h1>动力单元：从故障排名到自动罚单 <small>M4</small></h1>
+      <p class="sub">物化视图给出各厂商部件更换、故障与罚退排名；现场录入第 5 台内燃机时，触发器自动写罚退，唯一约束再把重复提交挡回去。</p>
+    </div>
+    <div class="head-actions"><a class="btn" href="/m5">M5 优化台 →</a><button class="btn" id="readonlyBtn">测试 f1_ro 只读</button></div>
+  </div>
+
+  <section class="grid g4">
+    <div class="card stat"><div class="k">厂商 / 车队</div><div class="v" id="stTeams">—</div><div class="m">物化视图 mv_pu_reliability</div></div>
+    <div class="card stat teal"><div class="k">部件使用记录</div><div class="v" id="stUsage">—</div><div class="m">6 大部件 · 21 位车手</div></div>
+    <div class="card stat acc"><div class="k">罚退事件</div><div class="v" id="stPenalty">—</div><div class="m">grid_penalty &gt; 0</div></div>
+    <div class="card stat gold"><div class="k">故障事件</div><div class="v" id="stFail">—</div><div class="m">含退赛与非退赛</div></div>
+  </section>
+
+  <section class="grid g23 mt16">
+    <div class="card">
+      <div class="card-h"><h3>可靠性排名（越高越可靠）</h3><span class="tag">Q4 · 物化视图 + 排名视图</span></div>
+      <div id="rankChart" class="chart h360"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>规则：第 5 台 ICE = 10 位罚退</h3><span class="tag">trigger</span></div>
+      <div class="timeline">
+        <div class="item"><div class="t">年度配额</div><div class="d">ICE 4 台 · TC 4 台 · MGU‑K / MGU‑H / ES / CE 各 2 台</div></div>
+        <div class="item"><div class="t">超额更换</div><div class="d">unit_no &gt; quota：首次 +10 位，其后 +5 位（课程演示口径）</div></div>
+        <div class="item"><div class="t">数据库兜底</div><div class="d">AFTER INSERT 触发器写 pu_failure_event；UNIQUE(driver, type, unit) 防重复</div></div>
+      </div>
+      <div class="notice" style="margin-top:14px"><b>为什么不是后端算？</b>罚退是强一致性规则，必须由数据库在事务里守住；后端只负责展示和提示。</div>
+    </div>
+  </section>
+
+  <section class="grid g32 mt16">
+    <div class="card">
+      <div class="card-h"><h3>Q8 现场录入</h3><span class="tag">transaction</span></div>
+      <form id="puForm" class="form-grid">
+        <label class="field">车手
+          <select id="fDriver" name="driver_id"></select>
+        </label>
+        <label class="field">部件
+          <select id="fType" name="component_type">
+            <option>ICE</option><option>TC</option><option>MGU-K</option><option>MGU-H</option><option>ES</option><option>CE</option>
+          </select>
+        </label>
+        <label class="field">第几台
+          <input type="number" id="fUnit" name="unit_no" value="5" min="1" max="8">
+        </label>
+        <label class="field">登记分站
+          <select id="fRace" name="race_id"></select>
+        </label>
+        <label class="field">安装日期
+          <input type="date" id="fDate" name="install_date" value="2025-06-01">
+        </label>
+        <label class="field">累计里程 km
+          <input type="number" id="fKm" name="odometer_km" value="1200" step="0.1">
+        </label>
+        <label class="field full">备注
+          <input type="text" id="fNote" name="note" value="M4 现场录入 · 第 5 台 ICE">
+        </label>
+        <div class="full" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" type="submit">提交登记</button>
+          <button class="btn" type="button" id="repeatBtn">重复提交同一台（演示 409）</button>
+          <button class="btn ghost" type="button" id="resetBtn">重置演示数据</button>
+        </div>
+      </form>
+      <div id="formResult" class="result-box">等待操作：VER 当前已使用 4 台 ICE，提交第 5 台应自动生成 10 位罚退。</div>
+      <div id="readonlyResult" class="result-box" style="display:none"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>部件台账 · <span id="ledgerWho" class="mono">VER</span></h3><span class="tag">pu_component_usage</span></div>
+      <div id="ledgerTable"></div>
+      <div class="card-h" style="margin-top:16px"><h3>故障 / 罚退事件</h3><span class="tag">pu_failure_event</span></div>
+      <div id="failureTable"></div>
+    </div>
+  </section>
+
+  <section class="grid g23 mt16">
+    <div class="card"><div class="card-h"><h3>Q4 排名明细</h3><span class="tag">mv_pu_reliability</span></div><div id="rankTable"></div></div>
+    <div class="card"><div class="card-h"><h3>Q4 真实 SQL</h3><span class="tag">view</span></div><div class="sqlbox" id="q4Sql"></div></div>
+  </section>
+
+  <div class="footer"><div>M4 · 动力单元可靠性看板</div><div>触发器 / 唯一约束 / 权限隔离 · 三连击演示</div></div>
+</main>
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/js/common.js"></script>
+<script src="/static/js/m4.js"></script>
+</body></html>

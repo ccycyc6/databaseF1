@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M2 遥测检索 · F1‑TPUR</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body>
+<div id="topbar"></div>
+<main class="shell">
+  <div class="page-head">
+    <div>
+      <div class="kicker">Module 02 · Telemetry Retrieval · Q1</div>
+      <h1>遥测检索与时序可视化 <small>M2</small></h1>
+      <p class="sub">按场次、车手、圈号窗口查询 5 Hz 对齐层。下面每一条曲线都来自 PostgreSQL，而不是预生成的静态图。</p>
+    </div>
+    <div class="head-actions"><a class="btn" href="/m3">M3 分段分析 →</a><a class="btn primary" href="/demo/video">▶ 车载同步演示</a></div>
+  </div>
+
+  <section class="card">
+    <div class="toolbar">
+      <label class="field">场次
+        <select id="sessionSel"></select>
+      </label>
+      <label class="field">车手
+        <select id="driverSel"></select>
+      </label>
+      <label class="field">起始圈
+        <input type="number" id="lapFrom" value="30" min="2" max="66">
+      </label>
+      <label class="field">结束圈
+        <input type="number" id="lapTo" value="35" min="2" max="66">
+      </label>
+      <button class="btn primary" id="runBtn">查询 Q1</button>
+      <div class="spacer"></div>
+      <div class="chip teal" id="winChip">窗口 —</div>
+    </div>
+  </section>
+
+  <section class="grid g4 mt16">
+    <div class="card stat"><div class="k">平均车速</div><div class="v" id="q1Speed">—</div><div class="m">Q1 · avg(speed)</div></div>
+    <div class="card stat acc"><div class="k">最高转速</div><div class="v" id="q1Rpm">—</div><div class="m">Q1 · max(rpm)</div></div>
+    <div class="card stat teal"><div class="k">DRS 开启</div><div class="v" id="q1Drs">—</div><div class="m">drs ≥ 10 · 每点 0.2 s</div></div>
+    <div class="card stat gold"><div class="k">采样点</div><div class="v" id="q1Samples">—</div><div class="m">5 Hz 对齐层</div></div>
+  </section>
+
+  <section class="card mt16">
+    <div class="card-h"><h3>速度 · 档位 · 刹车</h3><span class="tag" id="seriesTag">—</span></div>
+    <div id="speedChart" class="chart h420"></div>
+  </section>
+
+  <section class="grid g2 mt16">
+    <div class="card">
+      <div class="card-h"><h3>转速</h3><span class="tag">rpm</span></div>
+      <div id="rpmChart" class="chart h260"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>油门 / 刹车 / DRS</h3><span class="tag">% · state</span></div>
+      <div id="inputChart" class="chart h260"></div>
+    </div>
+  </section>
+
+  <section class="grid g23 mt16">
+    <div class="card">
+      <div class="card-h"><h3>Q5 安全车窗口：前 / 中 / 后</h3><span class="tag">BETWEEN</span></div>
+      <button class="btn sm" id="q5Btn">查询本场安全车窗口</button>
+      <div id="q5Cards" class="grid g3" style="margin-top:12px">
+        <div class="stat" style="padding:4px 0"><div class="k">前 30 s</div><div class="v" style="font-size:20px" id="q5b">—</div><div class="m">油门 / 刹车</div></div>
+        <div class="stat" style="padding:4px 0"><div class="k">安全车中</div><div class="v" style="font-size:20px" id="q5d">—</div><div class="m">油门 / 刹车</div></div>
+        <div class="stat" style="padding:4px 0"><div class="k">后 30 s</div><div class="v" style="font-size:20px" id="q5a">—</div><div class="m">油门 / 刹车</div></div>
+      </div>
+      <div id="q5Msg" class="hint">西班牙站有 1 个 SC 窗口（第 55–60 圈）。</div>
+      <div class="sqlbox mt16" id="q5Sql"></div>
+    </div>
+    <div class="card"><div class="card-h"><h3>Q1 真实 SQL</h3><span class="tag">时间范围 + 时序聚合</span></div><div class="sqlbox" id="q1Sql"></div></div>
+  </section>
+
+  <section class="card mt16">
+    <div class="card-h"><h3>Q1 查询说明</h3><span class="tag">knowledge</span></div>
+    <div class="timeline">
+      <div class="item"><div class="t">复合索引 (session_id, driver_id, ts)</div><div class="d">先按分站分区裁剪，再按车手与时间范围定位。</div></div>
+      <div class="item"><div class="t">时间范围来自 lap 表</div><div class="d">用起止圈的 lap_start_ts / lap_end_ts 构造半开区间。</div></div>
+      <div class="item"><div class="t">聚合下推</div><div class="d">avg / max / FILTER 在数据库内完成，只回传 1 行。</div></div>
+    </div>
+  </section>
+
+  <div class="footer"><div>M2 · 遥测检索与时序可视化</div><div>提示：Q1 默认取 2025 西班牙站 VER 第 30–35 圈</div></div>
+</main>
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/js/common.js"></script>
+<script src="/static/js/m2.js"></script>
+</body></html>

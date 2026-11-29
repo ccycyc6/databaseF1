@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M3 圈速与分段对比 · F1‑TPUR</title>
+<link rel="stylesheet" href="/static/css/app.css">
+</head><body>
+<div id="topbar"></div>
+<main class="shell">
+  <div class="page-head">
+    <div>
+      <div class="kicker">Module 03 · Lap &amp; Sector Analysis · Q2</div>
+      <h1>排位赛：时间到底丢在哪一段？ <small>M3</small></h1>
+      <p class="sub">取每位车手最快的一圈，用 RANK() 与聚合找出 S1 / S2 / S3 相对全场最快分段的百分比损失，直接回答“慢在哪个弯”。</p>
+    </div>
+    <div class="head-actions"><a class="btn" href="/m4">M4 动力单元 →</a><a class="btn primary" href="/m5">M5 优化台</a></div>
+  </div>
+
+  <section class="card">
+    <div class="toolbar">
+      <label class="field">排位赛场次
+        <select id="sessionSel"></select>
+      </label>
+      <button class="btn primary" id="runBtn">计算分段损失</button>
+      <div class="spacer"></div>
+      <span class="chip" id="sessionChip">—</span>
+      <span class="chip teal" id="lapChip">—</span>
+    </div>
+  </section>
+
+  <section class="grid g4 mt16">
+    <div class="card stat"><div class="k">最快圈</div><div class="v" id="bestLap">—</div><div class="m" id="bestLapWho">—</div></div>
+    <div class="card stat acc"><div class="k">最大分段损失</div><div class="v" id="maxLoss">—</div><div class="m" id="maxLossWho">—</div></div>
+    <div class="card stat teal"><div class="k">S1 全场最快</div><div class="v" id="bestS1">—</div><div class="m">分段计时</div></div>
+    <div class="card stat gold"><div class="k">S3 全场最快</div><div class="v" id="bestS3">—</div><div class="m">含最后一弯出弯</div></div>
+  </section>
+
+  <section class="card mt16">
+    <div class="card-h"><h3>每位车手最快圈的分段损失（%）</h3><span class="tag">RANK() OVER · 20 drivers</span></div>
+    <div id="lossChart" class="chart h420"></div>
+    <div class="legend" style="margin-top:6px"><span><i style="background:#ffd400"></i>S1</span><span><i style="background:#00e5c7"></i>S2</span><span><i style="background:#e10600"></i>S3</span></div>
+  </section>
+
+  <section class="grid g23 mt16">
+    <div class="card">
+      <div class="card-h"><h3>最快圈与分段明细</h3><span class="tag">Q2</span></div>
+      <div id="sectorTable"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Q2 真实 SQL</h3><span class="tag">窗口函数</span></div>
+      <div class="sqlbox" id="q2Sql"></div>
+    </div>
+  </section>
+
+  <section class="grid g23 mt16">
+    <div class="card">
+      <div class="card-h"><h3>Q6 三站圈时稳定性 Top 5</h3><span class="tag">STDDEV · 每站归一化</span></div>
+      <div id="q6Table"></div>
+      <p class="hint">先把每站圈时按该站平均圈时归一化，再对每站求标准差并取平均，避免把长度不同的三条赛道混在一起比较。</p>
+    </div>
+    <div class="card"><div class="card-h"><h3>Q6 真实 SQL</h3><span class="tag">窗口 + 聚合</span></div><div class="sqlbox" id="q6Sql"></div></div>
+  </section>
+
+  <section class="card mt16">
+    <div class="card-h"><h3>怎么读这张图</h3><span class="tag">insight</span></div>
+    <div class="grid g3">
+      <div class="notice"><b>S1：</b>发车直道后的 1–3 号弯，重刹与牵引力输出。</div>
+      <div class="notice"><b>S2：</b>中高速连续弯，下压力与轮胎温度。</div>
+      <div class="notice"><b>S3：</b>最后一弯与终点直道，出弯速度决定整段。</div>
+    </div>
+  </section>
+
+  <div class="footer"><div>M3 · 圈速与分段对比分析</div><div>数据：OpenF1 2025 排位赛 · 20 位车手</div></div>
+</main>
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/js/common.js"></script>
+<script src="/static/js/m3.js"></script>
+</body></html>
