@@ -232,7 +232,7 @@ PostgreSQL 16 + Python 3.12 + psycopg 3 + FastAPI + ECharts 5 + 原生 HTML/CSS/
 
 | 路由 | 内容 |
 |---|---|
-| `/` | 赛道复盘台：视频 + HUD + 5 Hz 曲线 + 排位分段 / 安全车 tab |
+| `/` | 赛道复盘台：左侧视频；右侧 HUD + 遥测 / 排位 / 安全车 tab，单页不滚动 |
 | `/pu` | 动力单元台账：Q4 排名 + Q8 录入 |
 | `/lab` | 内核实验室：Q1/Q3/Q7、索引开关、EXPLAIN、权衡曲线 |
 | `/architecture` | ER 图、12 表字典、manifest、MV 刷新、角色 |

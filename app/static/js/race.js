@@ -8,13 +8,29 @@
     $$('.tab').forEach(t => t.onclick = () => {
       $$('.tab').forEach(x => x.classList.toggle('active', x === t));
       $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t.dataset.tab));
-      if (t.dataset.tab === 'qualifying') loadQualifying();
+      if (t.dataset.tab === 'qualifying') { setSubtab('q2'); loadQualifying(); }
       if (t.dataset.tab === 'safety') loadSafety();
       Object.values(charts).forEach(c => { try { c.resize(); } catch (e) {} });
     });
     const params = new URLSearchParams(location.search);
     const tab = params.get('tab');
     if (tab) { const b = $$('.tab').find(x => x.dataset.tab === tab); if (b) b.click(); }
+  }
+
+  function setSubtab(name) {
+    $$('.qtab').forEach(b => b.classList.toggle('active', b.dataset.q === name));
+    const q2 = $('#q2Pane'), q6 = $('#q6Pane');
+    if (q2) q2.style.display = name === 'q2' ? '' : 'none';
+    if (q6) q6.style.display = name === 'q6' ? '' : 'none';
+    if (name === 'q2' && charts.loss) setTimeout(() => { try { charts.loss.resize(); } catch (e) {} }, 0);
+  }
+
+  function initQSubtabs() {
+    $$('.qtab').forEach(b => b.onclick = () => {
+      setSubtab(b.dataset.q);
+      if (b.dataset.q === 'q2' && !charts.loss) loadQualifying();
+    });
+    $('#qualiSession').onchange = loadQualifying;
   }
 
   async function initVideo() {
@@ -68,7 +84,7 @@
     $('#scrub').value = vid.currentTime;
     $('#timeLab').textContent = vid.currentTime.toFixed(2) + ' / ' + (vid.duration || cfg.duration_s).toFixed(2);
     $('#vtime').textContent = ct.toFixed(2) + 's';
-    $('#cursorLab').textContent = 'TV ' + ct.toFixed(2) + ' / DB ' + (ct + offset).toFixed(2);
+    const cl = $('#cursorLab'); if (cl) cl.textContent = 'TV ' + ct.toFixed(2) + ' / DB ' + (ct + offset).toFixed(2);
     if (!p) return;
     $('#hSpeed').textContent = p.speed;
     $('#hGear').textContent = p.n_gear;
@@ -142,6 +158,7 @@
   }
 
   async function loadQualifying() {
+    setSubtab('q2');
     const sid = Number($('#qualiSession').value);
     try {
       const d = await PW.api('/api/q2?session_id=' + sid);
@@ -213,7 +230,7 @@
   document.addEventListener('DOMContentLoaded', async () => {
     initTabs();
     $('#q1Btn').onclick = loadQ1;
-    $('#qualiSession').onchange = loadQualifying;
+    initQSubtabs();
     try { await initVideo(); } catch (e) { console.error(e); $('#syncTag').textContent = '视频初始化失败'; }
     loadQ1();
   });

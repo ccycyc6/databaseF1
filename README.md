@@ -102,6 +102,7 @@ f1_tpur/
 - 全站底部 32 px PostgreSQL 状态条：`plan_node / partition / exec_ms / Buffers / Rows`，点击展开 SQL 与 EXPLAIN JSON。
 - ECharts：连续量 `smooth: false`，离散量 `step: 'end'`；游标按 `requestVideoFrameCallback` 的 `mediaTime` 逐帧移动。
 - 视频：固定 19.4 s 锚点 + -0.8 s 内容补偿，不提供现场滑杆。
+- 赛道复盘台单页：视频在左，实时 HUD + 遥测窗口 / 排位分段 / 安全车窗口 tab 在右；1600×900 下无页面滚动。
 
 ## 5. 数据库要点
 
