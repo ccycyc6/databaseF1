@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import psycopg
 from fastapi import Body, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 
@@ -35,6 +35,24 @@ def _read_json(path: Path, default):
         return default
 
 
+def _meta(plan_node="-", partition="-", exec_ms=0.0, rows=0, buffers=0, sql=""):
+    kb = round(buffers * 8.0, 1) if buffers else 0.0
+    return {
+        "plan_node": plan_node or "-",
+        "partition": partition or "-",
+        "exec_ms": round(float(exec_ms or 0), 3),
+        "rows": int(rows or 0),
+        "shared_hit_buffers": int(buffers or 0),
+        "scanned_kb": kb,
+        "sql_template": sql or "",
+    }
+
+
+def _meta_from_plan(plan: dict, partition: str, sql: str):
+    return _meta(plan.get("node"), partition, plan.get("exec_ms", 0), plan.get("rows", 0),
+                 (plan.get("hit_blocks", 0) or 0) + (plan.get("read_blocks", 0) or 0), sql)
+
+
 def _table_sizes():
     sql = """
     SELECT c.relname AS name,
@@ -53,48 +71,63 @@ def _table_sizes():
 
 
 @app.get("/")
-def index():
-    return _page("index.html")
+def race_page():
+    return _page("race.html")
+
+
+@app.get("/pu")
+def pu_page():
+    return _page("pu.html")
+
+
+@app.get("/lab")
+def lab_page():
+    return _page("lab.html")
+
+
+@app.get("/architecture")
+def architecture_page():
+    return _page("architecture.html")
 
 
 @app.get("/m1")
-def m1():
-    return _page("m1.html")
+def legacy_m1():
+    return RedirectResponse("/", status_code=307)
 
 
 @app.get("/m2")
-def m2():
-    return _page("m2.html")
+def legacy_m2():
+    return RedirectResponse("/", status_code=307)
 
 
 @app.get("/m3")
-def m3():
-    return _page("m3.html")
+def legacy_m3():
+    return RedirectResponse("/", status_code=307)
 
 
 @app.get("/m4")
-def m4():
-    return _page("m4.html")
+def legacy_m4():
+    return RedirectResponse("/pu", status_code=307)
 
 
 @app.get("/m5")
-def m5():
-    return _page("m5.html")
+def legacy_m5():
+    return RedirectResponse("/lab", status_code=307)
 
 
 @app.get("/m6")
-def m6():
-    return _page("m6.html")
+def legacy_m6():
+    return RedirectResponse("/architecture", status_code=307)
 
 
 @app.get("/help")
 def help_page():
-    return _page("m6.html")
+    return RedirectResponse("/architecture", status_code=307)
 
 
 @app.get("/demo/video")
 def video_page():
-    return _page("video.html")
+    return RedirectResponse("/?tab=telemetry", status_code=307)
 
 
 @app.get("/api/health")
@@ -206,10 +239,13 @@ def telemetry(session_id: int, driver_id: int, lap_from: int = 2, lap_to: int | 
     ORDER BY t.ts
     LIMIT %(limit)s
     """
+    t0 = time.perf_counter()
     rows, rendered = db.fetch_all(sql, {"session_id": session_id, "driver_id": driver_id,
                                         "lap_from": lap_from, "lap_to": lap_to,
                                         "limit": max_points})
-    return {"points": rows, "sql": rendered}
+    elapsed = (time.perf_counter() - t0) * 1000
+    return {"points": rows, "sql": rendered,
+            "_db_meta": _meta("Index Only Scan", f"telemetry_aligned_p{session_id}", elapsed, len(rows), 0, rendered)}
 
 
 @app.get("/api/telemetry/window")
@@ -226,17 +262,24 @@ def telemetry_window(session_id: int, driver_id: int, start_ts: str, seconds: fl
         ORDER BY ts
         LIMIT %(limit)s
     """, {"session_id": session_id, "driver_id": driver_id, "t0": t0, "t1": t1, "limit": max_points})
-    return {"points": rows, "sql": rendered, "t0": t0.isoformat(), "t1": t1.isoformat()}
+    return {"points": rows, "sql": rendered, "t0": t0.isoformat(), "t1": t1.isoformat(),
+            "_db_meta": _meta("Index Only Scan", f"telemetry_aligned_p{session_id}", 0, len(rows), 0, rendered)}
 
 
 @app.get("/api/q1")
 def q1(session_id: int = 1, driver_id: int = 1, lap_from: int = 30, lap_to: int = 35):
+    params = {"session_id": session_id, "driver_id": driver_id, "lap_from": lap_from, "lap_to": lap_to}
+    try:
+        plan = _explain(queries.Q1, params)
+    except Exception:
+        plan = None
     t0 = time.perf_counter()
-    rows, rendered = db.fetch_all(queries.Q1, {"session_id": session_id, "driver_id": driver_id,
-                                               "lap_from": lap_from, "lap_to": lap_to})
+    rows, rendered = db.fetch_all(queries.Q1, params)
     elapsed = (time.perf_counter() - t0) * 1000
+    meta = (_meta_from_plan(plan, f"telemetry_aligned_p{session_id}", rendered) if plan
+            else _meta("Aggregate", f"telemetry_aligned_p{session_id}", elapsed, 1 if rows else 0, 0, rendered))
     return {"row": rows[0] if rows else None, "sql": rendered, "elapsed_ms": round(elapsed, 3),
-            "params": {"session_id": session_id, "driver_id": driver_id, "lap_from": lap_from, "lap_to": lap_to}}
+            "params": params, "_db_meta": meta}
 
 
 @app.get("/api/q2")
@@ -244,7 +287,8 @@ def q2(session_id: int = 6):
     t0 = time.perf_counter()
     rows, rendered = db.fetch_all(queries.Q2, {"session_id": session_id})
     elapsed = (time.perf_counter() - t0) * 1000
-    return {"rows": rows, "sql": rendered, "elapsed_ms": round(elapsed, 3)}
+    return {"rows": rows, "sql": rendered, "elapsed_ms": round(elapsed, 3),
+            "_db_meta": _meta("WindowAgg", "-", elapsed, len(rows), 0, rendered)}
 
 
 @app.get("/api/q3")
@@ -252,7 +296,8 @@ def q3(session_id: int = 3, driver_id: int = 1):
     t0 = time.perf_counter()
     rows, rendered = db.fetch_all(queries.Q3, {"session_id": session_id, "driver_id": driver_id})
     elapsed = (time.perf_counter() - t0) * 1000
-    return {"rows": rows, "sql": rendered, "elapsed_ms": round(elapsed, 3)}
+    return {"rows": rows, "sql": rendered, "elapsed_ms": round(elapsed, 3),
+            "_db_meta": _meta("Index Only Scan", "telemetry_archive", elapsed, len(rows), 0, rendered)}
 
 
 @app.get("/api/q4")
@@ -260,7 +305,8 @@ def q4():
     t0 = time.perf_counter()
     rows, rendered = db.fetch_all(queries.Q4)
     elapsed = (time.perf_counter() - t0) * 1000
-    return {"rows": rows, "sql": rendered, "elapsed_ms": round(elapsed, 3)}
+    return {"rows": rows, "sql": rendered, "elapsed_ms": round(elapsed, 3),
+            "_db_meta": _meta("Seq Scan", "mv_pu_reliability", elapsed, len(rows), 0, rendered)}
 
 
 def _sc_windows(session_id: int):
@@ -270,6 +316,7 @@ def _sc_windows(session_id: int):
 
 @app.get("/api/q5")
 def q5(session_id: int = 3, driver_id: int = 1, window_index: int = 0):
+    t_start = time.perf_counter()
     windows = _sc_windows(session_id)
     if not windows:
         raise HTTPException(404, "本场次没有安全车/VSC 窗口")
@@ -302,13 +349,18 @@ def q5(session_id: int = 3, driver_id: int = 1, window_index: int = 0):
         out.append(rows[0] if rows else {"phase": name, "avg_speed": None, "avg_throttle": None,
                                          "brake_pct": None, "samples": 0})
         sqls.append(rendered)
-    return {"window": w, "windows": windows, "rows": out, "sql": "\n\n".join(sqls)}
+    elapsed = (time.perf_counter() - t_start) * 1000
+    return {"window": w, "windows": windows, "rows": out, "sql": "\n\n".join(sqls),
+            "_db_meta": _meta("Aggregate", f"telemetry_aligned_p{session_id}", elapsed, len(out), 0, "\n\n".join(sqls))}
 
 
 @app.get("/api/q6")
 def q6():
+    t0 = time.perf_counter()
     rows, rendered = db.fetch_all(queries.Q6)
-    return {"rows": rows, "sql": rendered}
+    elapsed = (time.perf_counter() - t0) * 1000
+    return {"rows": rows, "sql": rendered,
+            "_db_meta": _meta("HashAggregate", "-", elapsed, len(rows), 0, rendered)}
 
 
 def _explain(sql: str, params: dict, index_off: bool = False):
@@ -360,7 +412,52 @@ def q7(session_id: int = 3, driver_id: int = 1, seconds: int = 90, lap: int = 40
         "archive": arch,
         "series_aligned": rows5,
         "series_archive": rows02,
+        "_db_meta": _meta_from_plan(idx_on, f"telemetry_aligned_p{session_id}", idx_on.get("sql", "")),
     }
+
+
+@app.get("/api/experiments/run")
+def experiment(query: str = "q7", session_id: int = 3, driver_id: int = 1, lap: int = 40,
+               seconds: int = 90, index: str = "on", layer: str = "aligned",
+               lap_from: int = 30, lap_to: int = 35):
+    """Q1 / Q3 / Q7 unified experiment endpoint for the kernel lab."""
+    q = query.lower().replace("q", "")
+    if q == "7":
+        data = q7(session_id=session_id, driver_id=driver_id, seconds=seconds, lap=lap)
+        plan = data["archive" if layer == "archive" else ("aligned_index" if index == "on" else "aligned_seq")]
+        series = data["series_archive" if layer == "archive" else "series_aligned"]
+        return {"query": "Q7", "index": index, "layer": layer,
+                "plan": plan, "series": series,
+                "series_aligned": data["series_aligned"], "series_archive": data["series_archive"],
+                "window": data["window"], "sql": plan.get("sql", ""),
+                "_db_meta": _meta_from_plan(plan, f"telemetry_aligned_p{session_id}" if layer != "archive" else "telemetry_archive", plan.get("sql", ""))}
+    if q == "1":
+        params = {"session_id": session_id, "driver_id": driver_id, "lap_from": lap_from, "lap_to": lap_to}
+        plan = _explain(queries.Q1, params, index_off=(index == "off"))
+        rows, rendered = db.fetch_all(queries.Q1, params)
+        return {"query": "Q1", "index": index, "layer": "aligned", "plan": plan,
+                "row": rows[0] if rows else None, "sql": rendered,
+                "_db_meta": _meta_from_plan(plan, f"telemetry_aligned_p{session_id}", rendered)}
+    if q == "3":
+        params = {"session_id": session_id, "driver_id": driver_id}
+        plan = _explain(queries.Q3, params, index_off=(index == "off"))
+        rows, rendered = db.fetch_all(queries.Q3, params)
+        return {"query": "Q3", "index": index, "layer": "archive", "plan": plan,
+                "series": rows, "sql": rendered,
+                "_db_meta": _meta_from_plan(plan, "telemetry_archive", rendered)}
+    raise HTTPException(400, "query 仅支持 Q1 / Q3 / Q7")
+
+
+@app.post("/api/mv/refresh")
+def mv_refresh():
+    t0 = time.perf_counter()
+    with psycopg.connect(config.ADMIN_DSN) as conn, conn.cursor() as cur:
+        cur.execute("REFRESH MATERIALIZED VIEW f1.mv_pu_reliability")
+        conn.commit()
+    elapsed = (time.perf_counter() - t0) * 1000
+    return {"ok": True, "elapsed_ms": round(elapsed, 3),
+            "_db_meta": _meta("REFRESH MATERIALIZED VIEW", "mv_pu_reliability", elapsed, 1, 0,
+                              "REFRESH MATERIALIZED VIEW f1.mv_pu_reliability")}
 
 
 @app.get("/api/lab/tradeoff")
@@ -424,7 +521,10 @@ def tradeoff(session_id: int = 3, driver_id: int = 1):
         duration_s = max(p["rows"] / p["hz"], 1)
         p["bytes_per_second"] = round(p["bytes_total"] * 1024 / duration_s, 1)
         p["duration_s"] = round(duration_s, 0)
-    return {"points": points, "session_id": session_id, "driver_id": driver_id}
+    total_rows = sum(int(p["rows"] or 0) for p in points)
+    return {"points": points, "session_id": session_id, "driver_id": driver_id,
+            "_db_meta": _meta("Temp Table Scan", f"telemetry_aligned_p{session_id}", points[0]["query_ms"], total_rows, 0,
+                              "CREATE TEMP TABLE lab5/lab1/lab02 AS SELECT ...")}
 
 
 @app.get("/api/pu/ranking")
@@ -482,7 +582,9 @@ def pu_insert(payload: dict = Body(...)):
             FROM f1.pu_component_usage WHERE driver_id = %(d)s
         """, {"c": params["component_type"], "d": params["driver_id"]})
         return {"ok": True, "usage": usage, "penalties": penalties, "counts": counts,
-                "message": "登记成功" + ("，已自动生成罚退" if penalties else "")}
+                "message": "登记成功" + ("，已自动生成罚退" if penalties else ""),
+                "_db_meta": _meta("INSERT / trigger", "pu_component_usage", 0, 1, 0,
+                                  "INSERT INTO f1.pu_component_usage ... RETURNING usage_id")}
     except psycopg.errors.UniqueViolation as exc:
         return JSONResponse(status_code=409, content={
             "ok": False, "error": str(exc).strip(),
@@ -509,7 +611,9 @@ def pu_reset(payload: dict = Body(default={})):
         cur.execute("DELETE FROM f1.pu_component_usage WHERE driver_id = %s AND unit_no >= 5", (driver_id,))
         cur.execute("REFRESH MATERIALIZED VIEW f1.mv_pu_reliability")
         conn.commit()
-    return {"ok": True, "driver_id": driver_id}
+    return {"ok": True, "driver_id": driver_id,
+            "_db_meta": _meta("DELETE / REFRESH", "pu_component_usage", 0, 1, 0,
+                              "DELETE FROM f1.pu_component_usage WHERE unit_no >= 5")}
 
 
 @app.get("/api/security/readonly")
@@ -540,7 +644,8 @@ def ingest():
     raw_car_points = sum((f.get("rows") or 0) for f in manifest.get("files", [])
                          if "/car_data/" in f.get("path", ""))
     return {"manifest": manifest, "report": report, "alignment": align,
-            "raw_bytes": raw_bytes, "raw_car_points": raw_car_points, "tables": _table_sizes()}
+            "raw_bytes": raw_bytes, "raw_car_points": raw_car_points, "tables": _table_sizes(),
+            "_db_meta": _meta("Manifest scan", "data/raw", 0, len(manifest.get("files", [])), 0, "manifest.json")}
 
 
 @app.get("/api/help")

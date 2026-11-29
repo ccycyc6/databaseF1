@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动力单元台账 · F1-TPUR</title>
+<link rel="stylesheet" href="/static/css/pitwall.css">
+</head><body data-page="pu" data-meta="PU LEDGER · 2025 | MATERIALIZED VIEW: mv_pu_reliability | ROLE: f1_app (RW)">
+<header id="topbar"></header>
+<div id="metastrip" class="pw-meta"></div>
+<main class="pw-shell">
+  <div class="pw-head">
+    <div>
+      <div class="kicker">POWER UNIT / QUOTA / TRIGGER</div>
+      <h1>动力单元台账</h1>
+      <div class="desc">6 类部件配额、故障与罚退；第 5 台 ICE 由触发器自动写 10 位罚退。</div>
+    </div>
+    <div class="pw-actions"><button class="btn sm" id="roBtn">验证 f1_ro 只读</button><button class="btn sm quiet" id="resetBtn">重置演示数据</button></div>
+  </div>
+
+  <div class="stats-strip">
+    <div class="item"><div class="k">CONSTRUCTORS</div><div class="v" id="stTeams">—</div></div>
+    <div class="item"><div class="k">COMPONENT ROWS</div><div class="v" id="stUsage">—</div></div>
+    <div class="item"><div class="k">FAILURE EVENTS</div><div class="v" id="stFail">—</div></div>
+    <div class="item"><div class="k">GRID PENALTIES</div><div class="v" id="stPenalty">—</div></div>
+    <div class="item"><div class="k">QUOTA</div><div class="v mono tiny" style="font-size:10px">ICE 4 · TC 4 · MGU-K 2 · MGU-H 2 · ES 2 · CE 2</div></div>
+  </div>
+
+  <div class="grid-pu mt12">
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-h"><span><b>Q4 可靠性排名</b> · mv_pu_reliability</span><span class="tag">SCORE</span></div>
+        <div class="panel-b"><div id="puChart" class="chart sm"></div></div>
+        <div class="panel-b tight"><div id="rankTable"></div></div>
+      </section>
+      <section class="panel">
+        <div class="panel-h"><span><b>部件台账</b> · <span id="ledgerWho">VER</span></span><span class="tag">UNIQUE(driver, type, unit)</span></div>
+        <div class="panel-b tight"><div id="ledgerTable"></div></div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-h"><span><b>Q8 部件更换录入</b> · 事务</span><span class="tag red">AUTO PENALTY</span></div>
+      <div class="panel-b">
+        <form id="puForm" class="form">
+          <label class="field">车手<select id="fDriver"></select></label>
+          <label class="field">部件<select id="fType"><option>ICE</option><option>TC</option><option>MGU-K</option><option>MGU-H</option><option>ES</option><option>CE</option></select></label>
+          <label class="field">第几台<input type="number" id="fUnit" value="5" min="1" max="8"></label>
+          <label class="field">登记分站<select id="fRace"></select></label>
+          <label class="field">安装日期<input type="date" id="fDate" value="2025-06-01"></label>
+          <label class="field">累计里程 km<input type="number" id="fKm" value="1200" step="0.1"></label>
+          <label class="field full">备注<input type="text" id="fNote" value="第 5 台 ICE 现场录入"></label>
+          <div class="full" style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn primary" type="submit" id="submitBtn">提交更换记录</button>
+            <button class="btn" type="button" id="dupBtn">重复提交同一台</button>
+          </div>
+        </form>
+        <div id="result" class="result">等待操作。VER 当前 4 台 ICE，提交第 5 台应自动生成 10 位罚退。</div>
+        <div class="notice mt12" id="roResult" style="display:none"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel mt12">
+    <div class="panel-h"><span><b>故障 / 罚退事件</b> · pu_failure_event</span><span class="tag">最近 20 条</span></div>
+    <div class="panel-b tight"><div id="failureTable"></div></div>
+  </section>
+</main>
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/js/pitwall.js"></script>
+<script src="/static/js/pu.js"></script>
+</body></html>

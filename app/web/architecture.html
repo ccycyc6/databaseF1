@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>架构与图纸 · F1-TPUR</title>
+<link rel="stylesheet" href="/static/css/pitwall.css">
+</head><body data-page="architecture" data-meta="SCHEMA / DATA DICTIONARY | 12 TABLES · 3NF | MANIFEST SHA-256">
+<header id="topbar"></header>
+<div id="metastrip" class="pw-meta"></div>
+<main class="pw-shell">
+  <div class="pw-head">
+    <div>
+      <div class="kicker">SCHEMA / DICTIONARY / OPERATIONS</div>
+      <h1>架构与图纸</h1>
+      <div class="desc">12 张表、E-R 图、数据字典、快照校验、物化视图刷新与角色权限。</div>
+    </div>
+    <div class="pw-actions"><button class="btn sm" id="mvBtn">刷新物化视图</button><a class="btn sm quiet" href="/">回到复盘台</a></div>
+  </div>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="panel-h"><span><b>E-R 图</b> · 12 表</span><span class="tag">1:N · 25:1</span></div>
+      <div class="panel-b" style="overflow:auto"><svg id="erSvg" class="er" viewBox="0 0 1200 640"></svg></div>
+    </section>
+    <section class="panel">
+      <div class="panel-h"><span><b>数据字典</b> · 表 / 字段 / 约束</span><span class="tag">3NF</span></div>
+      <div class="panel-b tight"><div class="dict" id="dict"></div></div>
+    </section>
+  </div>
+
+  <div class="grid3 mt12">
+    <section class="panel">
+      <div class="panel-h"><b>快照 manifest</b><span class="tag">SHA-256</span></div>
+      <div class="panel-b">
+        <div class="kv">
+          <div class="k">FILES</div><div class="v" id="mfFiles">—</div>
+          <div class="k">SIZE</div><div class="v" id="mfBytes">—</div>
+          <div class="k">GENERATED</div><div class="v" id="mfTime">—</div>
+          <div class="k">REPORT ROWS</div><div class="v" id="mfRows">—</div>
+        </div>
+        <div class="tiny dim mt12">逐文件 SHA-256 校验；断网重建只读本地快照。</div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-h"><b>角色与权限</b><span class="tag">MIN PRIVILEGE</span></div>
+      <div class="panel-b">
+        <div class="kv">
+          <div class="k">f1_app</div><div class="v">RW · SELECT/INSERT/UPDATE/DELETE</div>
+          <div class="k">f1_ro</div><div class="v">RO · SELECT only</div>
+          <div class="k">postgres</div><div class="v">admin · REFRESH / BACKUP</div>
+        </div>
+        <div class="notice mt12">f1_ro 执行 DELETE 返回 permission denied；物化视图由 f1_app 持有并刷新。</div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-h"><b>表大小</b><span class="tag">pg_total_relation_size</span></div>
+      <div class="panel-b tight"><div id="sizeTable"></div></div>
+    </section>
+  </div>
+
+  <div class="grid2 mt12">
+    <section class="panel">
+      <div class="panel-h"><span><b>快照文件</b> · manifest</span><span class="tag">PARQUET</span></div>
+      <div class="panel-b tight"><div id="manifestTable"></div></div>
+    </section>
+    <section class="panel">
+      <div class="panel-h"><span><b>Q1–Q8 覆盖</b> · 课程知识点</span><span class="tag">8 / 8</span></div>
+      <div class="panel-b tight"><div id="qTable"></div></div>
+    </section>
+  </div>
+</main>
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/js/pitwall.js"></script>
+<script src="/static/js/architecture.js"></script>
+</body></html>

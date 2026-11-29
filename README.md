@@ -50,10 +50,10 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1
 ```text
 f1_tpur/
 ├─ app/
-│  ├─ main.py            FastAPI 路由（Q1–Q8 / M1–M6 / 视频窗口）
+│  ├─ main.py            FastAPI 路由（Q1–Q8 / 3 工作台 / 视频窗口）
 │  ├─ queries.py         Q1–Q8 原样 SQL
 │  ├─ help_data.json     数据字典 + ER 布局
-│  ├─ web/               8 个页面（总览、M1–M6、视频同步）
+│  ├─ web/               4 个页面（赛道复盘、PU、内核实验室、架构）
 │  └─ static/            CSS / JS / ECharts / 车载 mp4
 ├─ db/
 │  ├─ schema.sql         12 表 + 分区 + 索引 + 触发器 + 物化视图
@@ -86,18 +86,26 @@ f1_tpur/
 
 ## 4. 页面与 Q1–Q8
 
-| 页面 | 模块 | 查询 | 演示重点 |
+| 页面 | 工作台 | 查询 | 交互 |
 |---|---|---|---|
-| `/` | 总览 | — | 三站卡片、规模、快照 |
-| `/m1` | M1 数据接入 | — | manifest、RMSE、连续量 vs 离散量 |
-| `/m2` | M2 遥测检索 | Q1 / Q5 | 5 Hz 曲线、DRS 时长、SC 前/中/后 |
-| `/m3` | M3 分段分析 | Q2 / Q6 | RANK() 分段损失、圈时稳定性 |
-| `/m4` | M4 动力单元 | Q4 / Q8 | 排名、第 5 台 ICE 自动罚退、409、只读 |
-| `/m5` | M5 优化实验台 | Q3 / Q7 | 索引开关、BUFFERS、存储-延迟-误差曲线 |
-| `/m6` | M6 帮助 | — | ER 图、数据字典、角色、备份 |
-| `/demo/video` | 视频同步 | Q1 | 车载画面 ↔ 5 Hz 曲线、点击反控 |
+| `/` | 赛道复盘台 | Q1 / Q2 / Q5 / Q6 | 车载视频 + HUD + 5 Hz 曲线；排位分段、安全车窗口 tab |
+| `/pu` | 动力单元台账 | Q4 / Q8 | 可靠性排名、部件台账、第 5 台 ICE 录入 |
+| `/lab` | 内核实验室 | Q1 / Q3 / Q7 | 索引开关、EXPLAIN、5 Hz / 0.2 Hz、权衡曲线 |
+| `/architecture` | 架构与图纸 | — | E-R 图、数据字典、manifest、MV 刷新、角色 |
+
+全站底部固定 32 px PostgreSQL 状态条：任何查询后显示 `plan_node / partition / exec_ms / Buffers / Rows`，点击展开 SQL 与执行计划。
+
+### 4.1 展示层重构（f1_tpur_ai）
+
+- 6 个孤立模块收敛为 **3 个工作台 + 1 个次级入口**，旧的 `/m1`–`/m6` 仅保留 307 重定向。
+- `pitwall.css`：哑光 `#0B0D10`、1 px 细线、2–4 px 圆角；禁用渐变、毛玻璃、发光与 Emoji。
+- 全站底部 32 px PostgreSQL 状态条：`plan_node / partition / exec_ms / Buffers / Rows`，点击展开 SQL 与 EXPLAIN JSON。
+- ECharts：连续量 `smooth: false`，离散量 `step: 'end'`；游标按 `requestVideoFrameCallback` 的 `mediaTime` 逐帧移动。
+- 视频：固定 19.4 s 锚点 + -0.8 s 内容补偿，不提供现场滑杆。
 
 ## 5. 数据库要点
+
+- **内核可见**：API 统一返回 `_db_meta`，前端 `fetchWithDbMeta()` 驱动底部状态条。
 
 - **分区裁剪**：`telemetry_aligned PARTITION BY LIST (session_id)`，p1/p2/p3 对应三站正赛。
 - **BRIN(ts)**：时间列只追加，BRIN 体积远小于 B‑tree；配合 `(session_id, driver_id, ts)` 覆盖索引服务 Q1/Q5。

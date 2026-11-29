@@ -147,49 +147,49 @@
   "queries": [
     {
       "id": "Q1",
-      "page": "/m2",
+      "page": "/",
       "question": "某车手第 30–35 圈平均车速、最高转速与 DRS 时长",
       "tech": "时间范围 + 复合索引 + 时序聚合"
     },
     {
       "id": "Q2",
-      "page": "/m3",
+      "page": "/",
       "question": "排位赛各车手最快圈的分段损失排名",
       "tech": "多表连接 + GROUP BY + RANK() OVER"
     },
     {
       "id": "Q3",
-      "page": "/m5",
+      "page": "/lab",
       "question": "指定赛道 5 秒粒度速度—时间曲线",
       "tech": "预聚合 / 归档层 / 覆盖索引"
     },
     {
       "id": "Q4",
-      "page": "/m4",
+      "page": "/pu",
       "question": "各 PU 厂商部件更换、故障与罚退排名",
       "tech": "多表连接 + 聚合 + 物化视图"
     },
     {
       "id": "Q5",
-      "page": "/m2",
+      "page": "/",
       "question": "安全车前 / 中 / 后油门与刹车窗口对比",
       "tech": "时间窗口对齐 + BETWEEN"
     },
     {
       "id": "Q6",
-      "page": "/m3",
+      "page": "/",
       "question": "三站圈时标准差最小的 5 名车手",
       "tech": "STDDEV + HAVING + 子查询"
     },
     {
       "id": "Q7",
-      "page": "/m5",
+      "page": "/lab",
       "question": "归档层 5 秒速度与档位分布 + 索引前后执行计划",
       "tech": "分区裁剪 + 覆盖索引 + EXPLAIN ANALYZE"
     },
     {
       "id": "Q8",
-      "page": "/m4",
+      "page": "/pu",
       "question": "录入第 5 台 ICE，自动生成 10 位罚退",
       "tech": "事务 ACID + 触发器 + 唯一约束"
     }

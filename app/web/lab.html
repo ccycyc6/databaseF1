@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>内核实验室 · F1-TPUR</title>
+<link rel="stylesheet" href="/static/css/pitwall.css">
+</head><body data-page="lab" data-meta="QUERY LAB · PostgreSQL 16.15 | EXPLAIN (ANALYZE, BUFFERS) | f1_app">
+<header id="topbar"></header>
+<div id="metastrip" class="pw-meta"></div>
+<main class="pw-shell">
+  <div class="pw-head">
+    <div>
+      <div class="kicker">EXPLAIN / BUFFERS / TRADEOFF</div>
+      <h1>内核实验室</h1>
+      <div class="desc">Q1 / Q3 / Q7 · 索引开关 · 5 Hz / 0.2 Hz 存储层 · Buffers 与扫描行数</div>
+    </div>
+    <div class="pw-actions"><a class="btn sm" href="/architecture">表结构</a><a class="btn sm primary" href="/">回到复盘台</a></div>
+  </div>
+
+  <div class="grid-lab">
+    <section class="panel">
+      <div class="panel-h"><b>实验参数</b><span class="tag">RUN</span></div>
+      <div class="panel-b lab-controls">
+        <label class="field">查询<select id="query"><option value="q7">Q7 · 5 Hz / 归档窗口</option><option value="q1">Q1 · 圈速窗口聚合</option><option value="q3">Q3 · 0.2 Hz 归档曲线</option></select></label>
+        <label class="field">车手<select id="driver"></select></label>
+        <label class="field">锚点圈<input type="number" id="lap" value="40" min="2" max="66"></label>
+        <label class="field">窗口 s<input type="number" id="seconds" value="90" min="20" max="300" step="10"></label>
+        <label class="field">索引<select id="index"><option value="on">on · Index Only Scan</option><option value="off">off · 强制顺序扫描</option></select></label>
+        <label class="field">存储层<select id="layer"><option value="aligned">5 Hz aligned</option><option value="archive">0.2 Hz archive</option></select></label>
+        <button class="btn primary" id="runBtn">执行实验</button>
+        <div class="tiny dim" id="runNote">默认 Q7 · 90 s 窗口</div>
+      </div>
+    </section>
+
+    <section class="stack">
+      <section class="panel">
+        <div class="panel-h"><span><b>执行计划</b> · EXPLAIN (ANALYZE, BUFFERS)</span><span class="tag" id="planTag">—</span></div>
+        <div class="panel-b">
+          <div class="metric-row">
+            <div class="m"><div class="k">NODE</div><div class="v" id="mNode">—</div></div>
+            <div class="m"><div class="k">EXEC</div><div class="v" id="mExec">—</div></div>
+            <div class="m"><div class="k">BUFFERS</div><div class="v" id="mBuf">—</div></div>
+            <div class="m"><div class="k">SCAN KB</div><div class="v" id="mKb">—</div></div>
+            <div class="m"><div class="k">ROWS</div><div class="v" id="mRows">—</div></div>
+          </div>
+          <div id="seriesChart" class="chart sm"></div>
+          <div id="rowBox" class="result" style="display:none"></div>
+          <details class="mt12"><summary class="mono tiny dim">查看 SQL / JSON</summary><div class="sqlbox" id="planBox"></div></details>
+        </div>
+      </section>
+    </section>
+  </div>
+
+  <section class="panel mt12">
+    <div class="panel-h"><span><b>权衡曲线</b> · 5 Hz / 1 Hz / 0.2 Hz</span><span class="tag">B/s vs ms vs RMSE</span></div>
+    <div class="panel-b">
+      <div class="grid2">
+        <div id="tradeChart" class="chart"></div>
+        <div id="tradeTable"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="/static/vendor/echarts.min.js"></script>
+<script src="/static/js/pitwall.js"></script>
+<script src="/static/js/lab.js"></script>
+</body></html>
