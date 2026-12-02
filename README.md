@@ -74,7 +74,7 @@ f1_tpur/
 
 ## 3.1 答辩材料
 
-- `ppt/F1-TPUR_答辩.pptx`：10 页，P1–P10 与演示脚本一一对应。
+- `ppt/F1-TPUR Pitwall Analytics System.pptx`：10 页，P1–P10 与演示脚本一一对应。
 - `docs/答辩脚本.md`：逐字稿 + 4 个高概率提问。
 - `docs/F1-TPUR_项目文档.md`：v2.1 完整报告，13.3 节即 10 分钟脚本。
 - `docs/数据字典.md`、`docs/交付清单.md`：现场查阅。
