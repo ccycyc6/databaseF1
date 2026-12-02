@@ -16,3 +16,4 @@ ppt/render/
 ppt/assets/screenshots/
 Thumbs.db
 .DS_Store
+deliverables/*.zip
