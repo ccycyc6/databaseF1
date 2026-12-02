@@ -199,8 +199,8 @@ BEGIN
     v_quota := CASE NEW.component_type
         WHEN 'ICE'   THEN 4
         WHEN 'TC'    THEN 4
-        WHEN 'MGU-K' THEN 2
-        WHEN 'MGU-H' THEN 2
+        WHEN 'MGU-K' THEN 4
+        WHEN 'MGU-H' THEN 4
         WHEN 'ES'    THEN 2
         WHEN 'CE'    THEN 2
     END;
