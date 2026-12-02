@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -19,13 +20,20 @@ from . import config, db, queries
 app = FastAPI(title="F1-TPUR", version="2.0")
 app.mount("/static", StaticFiles(directory=str(config.ROOT / "app" / "static")), name="static")
 
-SESSION_NAMES = {1: "巴林站 · 正赛", 2: "日本站 · 正赛", 3: "西班牙站 · 正赛",
-                 4: "巴林站 · 排位赛", 5: "日本站 · 排位赛", 6: "西班牙站 · 排位赛"}
-TRACKS = {1: "巴林国际赛道", 2: "铃鹿赛道", 3: "巴塞罗那-加泰罗尼亚赛道"}
+SESSION_NAMES = {1: "Bahrain · Race", 2: "Japan · Race", 3: "Spain · Race",
+                 4: "Bahrain · Qualifying", 5: "Japan · Qualifying", 6: "Spain · Qualifying"}
+TRACKS = {1: "Bahrain International Circuit", 2: "Suzuka International Racing Course", 3: "Circuit de Barcelona-Catalunya"}
 
 
 def _page(name: str):
-    return FileResponse(config.WEB_DIR / name)
+    return FileResponse(
+        config.WEB_DIR / name,
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
 
 
 def _read_json(path: Path, default):
@@ -72,6 +80,11 @@ def _table_sizes():
 
 @app.get("/")
 def race_page():
+    return _page("race.html")
+
+
+@app.get("/race")
+def race_page_alias():
     return _page("race.html")
 
 
@@ -212,14 +225,26 @@ def list_sessions():
 
 
 @app.get("/api/drivers")
-def list_drivers(session_id: int | None = None):
+def list_drivers(session_id: int | None = None, only_with_data: bool = False):
+    """Driver list. `only_with_data=1&session_id=N` keeps only drivers with telemetry in that session."""
+    params = {}
+    where = ""
+    if only_with_data and session_id:
+        where = """
+        WHERE EXISTS (
+            SELECT 1 FROM f1.telemetry_aligned t
+            WHERE t.driver_id = d.driver_id AND t.session_id = %(sid)s
+        )
+        """
+        params["sid"] = session_id
     rows, _ = db.fetch_all("""
         SELECT d.driver_id, d.code, d.number, d.first_name, d.last_name,
                c.name AS constructor, c.pu_manufacturer, d.nationality
         FROM f1.driver d
         JOIN f1.constructor c USING (constructor_id)
+        """ + where + """
         ORDER BY d.driver_id
-    """)
+    """, params)
     return {"drivers": rows}
 
 
@@ -335,16 +360,16 @@ def q5(session_id: int = 3, driver_id: int = 1, window_index: int = 0):
     t_start = time.perf_counter()
     windows = _sc_windows(session_id)
     if not windows:
-        raise HTTPException(404, "本场次没有安全车/VSC 窗口")
+        raise HTTPException(404, "No safety-car / VSC window for this session")
     if window_index >= len(windows):
         window_index = 0
     w = windows[window_index]
     start = datetime.fromisoformat(w["start"].replace("Z", "+00:00"))
     end = datetime.fromisoformat(w["end"].replace("Z", "+00:00")) if w.get("end") else start + timedelta(seconds=180)
     phases = [
-        ("前 30 s", start - timedelta(seconds=30), start),
-        ("安全车中", start, end),
-        ("后 30 s", end, end + timedelta(seconds=30)),
+        ("Before 30s", start - timedelta(seconds=30), start),
+        ("Safety Car", start, end),
+        ("After 30s", end, end + timedelta(seconds=30)),
     ]
     out, sqls = [], []
     for name, a, b in phases:
@@ -352,7 +377,7 @@ def q5(session_id: int = 3, driver_id: int = 1, window_index: int = 0):
                                                    "driver_id": driver_id, "t0": a, "t1": b})
         # OpenF1 sometimes has a 40-60 s telemetry gap right before the SC deployment.
         # Fall back to the last 30 s of available running before the neutralisation.
-        if name == "前 30 s" and (not rows or rows[0].get("samples") in (0, None)):
+        if name == "Before 30s" and (not rows or rows[0].get("samples") in (0, None)):
             last = db.fetch_one("""
                 SELECT max(ts) AS ts FROM f1.telemetry_aligned
                 WHERE session_id = %(sid)s AND driver_id = %(did)s AND ts < %(t)s
@@ -410,7 +435,7 @@ def q7(session_id: int = 3, driver_id: int = 1, seconds: int = 90, lap: int = 40
         FROM f1.lap WHERE session_id = %(sid)s AND driver_id = %(did)s AND lap_number = %(lap)s
     """, {"sid": session_id, "did": driver_id, "lap": lap})
     if not lap_row:
-        raise HTTPException(404, "指定圈不存在")
+        raise HTTPException(404, "Lap not found")
     t0 = datetime.fromisoformat(lap_row["t0"].replace("Z", "+00:00")) if isinstance(lap_row["t0"], str) else lap_row["t0"]
     t1 = t0 + timedelta(seconds=seconds)
     params = {"session_id": session_id, "driver_id": driver_id, "t0": t0, "t1": t1}
@@ -451,8 +476,9 @@ def experiment(query: str = "q7", session_id: int = 3, driver_id: int = 1, lap: 
         params = {"session_id": session_id, "driver_id": driver_id, "lap_from": lap_from, "lap_to": lap_to}
         plan = _explain(queries.Q1, params, index_off=(index == "off"))
         rows, rendered = db.fetch_all(queries.Q1, params)
+        series, _ = db.fetch_all(queries.Q1_SERIES, params)
         return {"query": "Q1", "index": index, "layer": "aligned", "plan": plan,
-                "row": rows[0] if rows else None, "sql": rendered,
+                "row": rows[0] if rows else None, "series": series, "sql": rendered,
                 "_db_meta": _meta_from_plan(plan, f"telemetry_aligned_p{session_id}", rendered)}
     if q == "3":
         params = {"session_id": session_id, "driver_id": driver_id}
@@ -461,7 +487,58 @@ def experiment(query: str = "q7", session_id: int = 3, driver_id: int = 1, lap: 
         return {"query": "Q3", "index": index, "layer": "archive", "plan": plan,
                 "series": rows, "sql": rendered,
                 "_db_meta": _meta_from_plan(plan, "telemetry_archive", rendered)}
-    raise HTTPException(400, "query 仅支持 Q1 / Q3 / Q7")
+    raise HTTPException(400, "query supports only Q1 / Q3 / Q7")
+
+
+
+def _terminal_error(message: str, command: str):
+    return JSONResponse(status_code=400, content={"ok": False, "error": message, "command": command})
+
+
+@app.post("/api/terminal")
+def terminal(payload: dict = Body(...)):
+    """Read-only SQL terminal for the PU page. Only one SELECT/WITH/EXPLAIN/SHOW statement."""
+    raw = str(payload.get("sql", "")).strip()
+    if not raw:
+        return _terminal_error("Enter a SQL statement.", raw)
+    if len(raw) > 4000:
+        return _terminal_error("SQL is too long (limit 4000 characters).", raw[:200] + " …")
+
+    body = raw.rstrip(";").strip()
+    if ";" in body:
+        return _terminal_error("Only one statement is allowed per run.", body)
+    clean = re.sub(r"(?s)^\s*(?:--[^\n]*\n|/\*.*?\*/)*", "", body).strip()
+    if not re.match(r"(?i)^(select|with|explain|show)\b", clean):
+        return _terminal_error("The read-only terminal supports SELECT / WITH / EXPLAIN / SHOW only.", body)
+
+    t0 = time.perf_counter()
+    try:
+        with psycopg.connect(config.RO_DSN) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+                cur.execute("SET LOCAL statement_timeout = 3000")
+                cur.execute("SET LOCAL lock_timeout = 1000")
+                cur.execute(body)
+                columns = [d.name for d in (cur.description or [])]
+                rows = []
+                truncated = False
+                if cur.description:
+                    fetched = cur.fetchmany(201)
+                    truncated = len(fetched) > 200
+                    rows = [[db.jsonable(v) for v in tuple(r)] for r in fetched[:200]]
+            conn.rollback()
+    except psycopg.errors.QueryCanceled:
+        return _terminal_error("Execution exceeded 3 s and was cancelled by statement_timeout.", body)
+    except psycopg.errors.InsufficientPrivilege as exc:
+        return _terminal_error("f1_ro permission denied: " + str(exc).strip(), body)
+    except psycopg.Error as exc:
+        return _terminal_error(str(exc).strip(), body)
+
+    elapsed = (time.perf_counter() - t0) * 1000
+    return {"ok": True, "command": body, "columns": columns, "rows": rows,
+            "row_count": len(rows), "truncated": truncated,
+            "elapsed_ms": round(elapsed, 3), "role": "f1_ro",
+            "_db_meta": _meta("RO SELECT", "f1_tpur / f1_ro", elapsed, len(rows), 0, body)}
 
 
 @app.post("/api/mv/refresh")
@@ -579,7 +656,7 @@ def pu_insert(payload: dict = Body(...)):
         "race_id": int(payload["race_id"]),
         "install_date": payload.get("install_date") or "2025-06-01",
         "odometer_km": float(payload.get("odometer_km") or 0),
-        "note": payload.get("note") or "M4 现场录入",
+        "note": payload.get("note") or "M4 on-site entry",
     }
     try:
         with db.connect() as conn:
@@ -598,19 +675,19 @@ def pu_insert(payload: dict = Body(...)):
             FROM f1.pu_component_usage WHERE driver_id = %(d)s
         """, {"c": params["component_type"], "d": params["driver_id"]})
         return {"ok": True, "usage": usage, "penalties": penalties, "counts": counts,
-                "message": "登记成功" + ("，已自动生成罚退" if penalties else ""),
+                "message": "Registered successfully" + (", penalty generated" if penalties else ""),
                 "_db_meta": _meta("INSERT / trigger", "pu_component_usage", 0, 1, 0,
                                   "INSERT INTO f1.pu_component_usage ... RETURNING usage_id")}
     except psycopg.errors.UniqueViolation as exc:
         return JSONResponse(status_code=409, content={
             "ok": False, "error": str(exc).strip(),
             "constraint": getattr(exc.diag, "constraint_name", None),
-            "message": "重复登记被唯一约束拦截，事务已回滚",
+            "message": "Duplicate entry blocked by UNIQUE constraint; transaction rolled back",
         })
     except psycopg.errors.CheckViolation as exc:
-        raise HTTPException(400, f"CHECK 约束拦截：{exc}")
+        raise HTTPException(400, f"CHECK constraint blocked: {exc}")
     except psycopg.errors.ForeignKeyViolation as exc:
-        raise HTTPException(400, f"外键约束拦截：{exc}")
+        raise HTTPException(400, f"Foreign-key constraint blocked: {exc}")
     except psycopg.errors.InsufficientPrivilege as exc:
         raise HTTPException(403, str(exc))
 
@@ -638,10 +715,10 @@ def readonly_probe():
         with db.connect(config.RO_DSN) as conn:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM f1.pu_failure_event WHERE false")
-        return {"ok": False, "message": "只读账号居然可以删除，权限配置有问题"}
+        return {"ok": False, "message": "The read-only role was able to DELETE; privilege configuration is wrong"}
     except psycopg.errors.InsufficientPrivilege as exc:
         return {"ok": True, "role": "f1_ro", "error": str(exc).strip(),
-                "message": "f1_ro 只读账号被 PostgreSQL 拒绝：permission denied"}
+                "message": "f1_ro read-only role rejected by PostgreSQL: permission denied"}
     except Exception as exc:
         return {"ok": False, "message": str(exc)}
 
@@ -674,11 +751,11 @@ def help_data():
 @app.get("/api/optimizer")
 def optimizer_summary():
     rows, _ = db.fetch_all("""
-        SELECT '5 Hz 对齐层' AS layer, count(*) AS rows,
+        SELECT '5 Hz aligned' AS layer, count(*) AS rows,
                pg_size_pretty(pg_total_relation_size('f1.telemetry_aligned')) AS size
         FROM f1.telemetry_aligned
         UNION ALL
-        SELECT '0.2 Hz 归档层', count(*), pg_size_pretty(pg_total_relation_size('f1.telemetry_archive'))
+        SELECT '0.2 Hz archive', count(*), pg_size_pretty(pg_total_relation_size('f1.telemetry_archive'))
         FROM f1.telemetry_archive
     """)
     return {"layers": rows}

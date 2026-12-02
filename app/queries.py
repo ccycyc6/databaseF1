@@ -21,6 +21,25 @@ WHERE t.session_id = %(session_id)s
 GROUP BY b.t0, b.t1
 """
 
+Q1_SERIES = """
+WITH bounds AS (
+    SELECT min(lap_start_ts) AS t0, max(lap_end_ts) AS t1
+    FROM f1.lap
+    WHERE session_id = %(session_id)s
+      AND driver_id = %(driver_id)s
+      AND lap_number BETWEEN %(lap_from)s AND %(lap_to)s
+)
+SELECT t.ts, t.speed, t.rpm, t.n_gear, t.throttle, t.brake, t.drs,
+       extract(epoch FROM t.ts) AS epoch
+FROM f1.telemetry_aligned t
+CROSS JOIN bounds b
+WHERE t.session_id = %(session_id)s
+  AND t.driver_id = %(driver_id)s
+  AND t.ts >= b.t0 AND t.ts < b.t1
+ORDER BY t.ts
+LIMIT 5000
+"""
+
 Q2 = """
 WITH ranked AS (
     SELECT l.driver_id, l.lap_number, l.lap_time_ms,

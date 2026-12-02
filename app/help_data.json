@@ -2,18 +2,18 @@
   "tables": [
     {
       "name": "constructor",
-      "cn": "车队",
+      "cn": "Constructor",
       "cols": [
         "constructor_id PK",
         "name UNIQUE",
         "pu_manufacturer",
         "nationality"
       ],
-      "note": "车队与 PU 厂商；PU 厂商只存这里，不重复抄到车手表。"
+      "note": "Team and PU manufacturer; the PU manufacturer is stored only here, not duplicated in the driver table."
     },
     {
       "name": "driver",
-      "cn": "车手",
+      "cn": "Driver",
       "cols": [
         "driver_id PK",
         "code / number",
@@ -21,33 +21,33 @@
         "nationality",
         "constructor_id FK"
       ],
-      "note": "21 位 2025 车手（含中途替补）。"
+      "note": "21 drivers in 2025 (including mid-season replacements)."
     },
     {
       "name": "circuit",
-      "cn": "赛道",
+      "cn": "Circuit",
       "cols": [
         "circuit_id PK",
         "name / country",
         "length_m / turns",
         "lap_record_ms"
       ],
-      "note": "巴林、铃鹿、加泰罗尼亚三条赛道。"
+      "note": "Bahrain, Suzuka and Catalunya circuits."
     },
     {
       "name": "race_event",
-      "cn": "分站",
+      "cn": "Race Event",
       "cols": [
         "race_id PK",
         "season / round",
         "race_date / laps",
         "circuit_id FK"
       ],
-      "note": "三站：Round 3 日本、4 巴林、9 西班牙。"
+      "note": "Three rounds: Round 3 Japan, Round 4 Bahrain, Round 9 Spain."
     },
     {
       "name": "session",
-      "cn": "场次",
+      "cn": "Session",
       "cols": [
         "session_id PK",
         "session_type Q/R",
@@ -57,11 +57,11 @@
         "race_id FK",
         "sc_windows JSONB"
       ],
-      "note": "天气并入本表；安全车窗口用 JSONB 记录，供 Q5 使用。"
+      "note": "Weather is folded into this table; safety-car windows are recorded as JSONB for Q5."
     },
     {
       "name": "lap",
-      "cn": "单圈",
+      "cn": "Lap",
       "cols": [
         "lap_id PK",
         "lap_number",
@@ -72,140 +72,140 @@
         "lap_start_ts / lap_end_ts",
         "session_id / driver_id FK"
       ],
-      "note": "圈速 + 圈起止时间戳，供 Q1 与遥测对齐使用。"
+      "note": "Lap time plus start/end timestamps, used by Q1 and telemetry alignment."
     },
     {
       "name": "sector_time",
-      "cn": "分段",
+      "cn": "Sector",
       "cols": [
         "(lap_id, sector_no) PK",
         "sector_time_ms",
         "speed_trap"
       ],
-      "note": "每圈 3 条，Q2 的窗口函数排名基础。"
+      "note": "Three rows per lap; the basis for Q2 window ranking."
     },
     {
       "name": "pit_stop",
-      "cn": "进站",
+      "cn": "Pit Stop",
       "cols": [
         "pit_id PK",
         "lap_number",
         "duration_ms / stationary_ms",
         "session_id / driver_id FK"
       ],
-      "note": "正赛进站记录。"
+      "note": "Race pit-stop records."
     },
     {
       "name": "telemetry_aligned",
-      "cn": "5 Hz 对齐层",
+      "cn": "5 Hz Aligned",
       "cols": [
         "(session_id, driver_id, ts) PK",
         "speed / rpm / n_gear",
         "throttle / brake / drs",
-        "LIST 分区 p1/p2/p3"
+        "LIST partitions p1/p2/p3"
       ],
-      "note": "热表；BRIN(ts) + 覆盖索引；每点 0.2 s。"
+      "note": "Hot table; BRIN(ts) + covering index; one point every 0.2 s."
     },
     {
       "name": "telemetry_archive",
-      "cn": "0.2 Hz 归档层",
+      "cn": "0.2 Hz Archive",
       "cols": [
         "(session_id, driver_id, ts_5s) PK",
         "avg_speed / max_speed",
         "avg_rpm / gear_mode",
         "avg_throttle / brake_ratio"
       ],
-      "note": "25 个 5 Hz 点聚成 1 条 5 秒记录，覆盖索引支持 Index Only Scan。"
+      "note": "25 five-Hz points aggregate into one 5-second row; the covering index supports Index Only Scan."
     },
     {
       "name": "pu_component_usage",
-      "cn": "部件台账",
+      "cn": "Component Ledger",
       "cols": [
         "usage_id PK",
-        "component_type (6 类)",
+        "component_type (6 types)",
         "unit_no / install_date",
         "odometer_km",
         "driver_id / race_id FK",
         "UNIQUE(driver, type, unit)"
       ],
-      "note": "唯一约束防重复登记；AFTER INSERT 触发器算罚退。"
+      "note": "UNIQUE constraint prevents duplicates; the AFTER INSERT trigger computes the grid penalty."
     },
     {
       "name": "pu_failure_event",
-      "cn": "故障/罚退",
+      "cn": "Failures / Penalties",
       "cols": [
         "failure_id PK",
         "failure_mode",
         "lap_number / retired",
         "grid_penalty",
         "driver_id / race_id",
-        "session_id (可空)"
+        "session_id (nullable)"
       ],
-      "note": "退赛、非退赛故障与配额罚退事件统一记录。"
+      "note": "Retirements, non-retirement failures and quota penalties are recorded together."
     }
   ],
   "queries": [
     {
       "id": "Q1",
       "page": "/",
-      "question": "某车手第 30–35 圈平均车速、最高转速与 DRS 时长",
-      "tech": "时间范围 + 复合索引 + 时序聚合"
+      "question": "Average speed, max RPM and DRS time for a driver on laps 30–35",
+      "tech": "Time range + composite index + time-series aggregation"
     },
     {
       "id": "Q2",
       "page": "/",
-      "question": "排位赛各车手最快圈的分段损失排名",
-      "tech": "多表连接 + GROUP BY + RANK() OVER"
+      "question": "Qualifying sector-loss ranking from each driver's fastest lap",
+      "tech": "Multi-table join + GROUP BY + RANK() OVER"
     },
     {
       "id": "Q3",
       "page": "/lab",
-      "question": "指定赛道 5 秒粒度速度—时间曲线",
-      "tech": "预聚合 / 归档层 / 覆盖索引"
+      "question": "5-second speed-time curve for a selected circuit",
+      "tech": "Pre-aggregation / archive layer / covering index"
     },
     {
       "id": "Q4",
       "page": "/pu",
-      "question": "各 PU 厂商部件更换、故障与罚退排名",
-      "tech": "多表连接 + 聚合 + 物化视图"
+      "question": "PU manufacturer ranking by component changes, failures and penalties",
+      "tech": "Multi-table join + aggregation + materialized view"
     },
     {
       "id": "Q5",
       "page": "/",
-      "question": "安全车前 / 中 / 后油门与刹车窗口对比",
-      "tech": "时间窗口对齐 + BETWEEN"
+      "question": "Throttle and brake window comparison before / during / after safety car",
+      "tech": "Time-window alignment + BETWEEN"
     },
     {
       "id": "Q6",
       "page": "/",
-      "question": "三站圈时标准差最小的 5 名车手",
-      "tech": "STDDEV + HAVING + 子查询"
+      "question": "Five drivers with the lowest lap-time standard deviation across three rounds",
+      "tech": "STDDEV + HAVING + subquery"
     },
     {
       "id": "Q7",
       "page": "/lab",
-      "question": "归档层 5 秒速度与档位分布 + 索引前后执行计划",
-      "tech": "分区裁剪 + 覆盖索引 + EXPLAIN ANALYZE"
+      "question": "Archive-layer 5-second speed and gear distribution + plans with/without index",
+      "tech": "Partition pruning + covering index + EXPLAIN ANALYZE"
     },
     {
       "id": "Q8",
       "page": "/pu",
-      "question": "录入第 5 台 ICE，自动生成 10 位罚退",
-      "tech": "事务 ACID + 触发器 + 唯一约束"
+      "question": "Insert a 5th ICE and auto-generate a 10-place grid penalty",
+      "tech": "ACID transaction + trigger + UNIQUE constraint"
     }
   ],
   "roles": [
     {
       "name": "f1_app",
-      "desc": "后端读写账号，仅授予 f1 schema 的 SELECT/INSERT/UPDATE/DELETE 与序列权限。"
+      "desc": "Backend read/write role; granted SELECT/INSERT/UPDATE/DELETE and sequence privileges on the f1 schema only."
     },
     {
       "name": "f1_ro",
-      "desc": "体育记者只读账号，仅 SELECT；Q8 演示中 DELETE 会被 PostgreSQL 直接拒绝。"
+      "desc": "Read-only role for reporters; SELECT only. In the Q8 demo PostgreSQL rejects DELETE."
     },
     {
       "name": "postgres",
-      "desc": "超级管理员，仅用于建库、备份、演示时的 SET ROLE 与 REFRESH。"
+      "desc": "Superuser; used only for database creation, backups, SET ROLE and REFRESH in the demo."
     }
   ],
   "er": {

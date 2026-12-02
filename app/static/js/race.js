@@ -47,26 +47,26 @@
   }
 
   function legacyCase(v) {
-    return Object.assign({ id: 'chain', index: 3, title: '连锁反应', subtitle: '西班牙站 · 安全车重启',
+    return Object.assign({ id: 'chain', index: 3, title: 'Chain Reaction', subtitle: 'Spanish GP · Safety Car Restart',
       session_id: v.session_id || 3, driver_id: v.driver_id || 1, driver_code: v.driver_code || 'VER',
       video: v.video || '/static/video/spain_ver_sc_restart.mp4', duration_s: v.duration_s || 29.17,
       start_ts: v.start_ts, offset_s: v.offset_s || 0, anchor_sec: v.anchor_sec || 19.4,
-      lap_from: 40, lap_to: 40, quali_session: 6, tag: 'SC RESTART', fault: '安全车重启',
+      lap_from: 40, lap_to: 40, quali_session: 6, tag: 'SC RESTART', fault: 'Safety Car Restart',
       theme: 'green', pu_driver: v.driver_id || 1 }, v);
   }
 
   function bindVideo() {
     const vid = state.vid;
     vid.addEventListener('play', () => {
-      state.playing = true; $('#playBtn').textContent = '暂停'; watchFrames(state.token);
+      state.playing = true; $('#playBtn').textContent = 'Pause'; watchFrames(state.token);
     });
-    vid.addEventListener('pause', () => { state.playing = false; $('#playBtn').textContent = '播放'; syncUi(); });
+    vid.addEventListener('pause', () => { state.playing = false; $('#playBtn').textContent = 'Play'; syncUi(); });
     vid.addEventListener('seeked', syncAfterFrame);
     vid.addEventListener('loadeddata', syncAfterFrame);
     vid.addEventListener('timeupdate', syncUi);
     $('#playBtn').onclick = () => vid.paused ? vid.play() : vid.pause();
     $('#scrub').oninput = (e) => { vid.currentTime = Number(e.target.value); syncUi(); };
-    $('#muteBtn').onclick = () => { vid.muted = !vid.muted; $('#muteBtn').textContent = vid.muted ? '静音' : '取消静音'; };
+    $('#muteBtn').onclick = () => { vid.muted = !vid.muted; $('#muteBtn').textContent = vid.muted ? 'Mute' : 'Unmute'; };
     ['speedChart', 'gearChart'].forEach(id => document.getElementById(id).addEventListener('click', (ev) => {
       if (!state.charts.speed) return;
       const rect = ev.currentTarget.getBoundingClientRect();
@@ -98,11 +98,13 @@
     $('#lapFrom').value = c.lap_from;
     $('#lapTo').value = c.lap_to;
     if (c.quali_session) $('#qualiSession').value = c.quali_session;
+    const hud = document.querySelector('.hud');
+    if (hud) { hud.classList.remove('hud-flash'); void hud.offsetWidth; hud.classList.add('hud-flash'); }
     state.startEpoch = Date.parse(c.start_ts) / 1000;
     state.offset = Number(c.offset_s || 0);
     state.layer = 'aligned';
     $$('.layer-btn').forEach(b => b.classList.toggle('active', b.dataset.layer === 'aligned'));
-    $('#layerHint').textContent = '25:1 降采样 · 曲线更稀疏';
+    $('#layerHint').textContent = '25:1 downsample · sparser curve';
     $('#syncTag').textContent = 't = start + tvideo ' + (state.offset >= 0 ? '+' : '') + state.offset + 's';
     $('#scrub').max = c.duration_s;
     $('#scrub').value = 0;
@@ -137,7 +139,7 @@
     if (!state.active || layer === state.layer) return;
     state.layer = layer;
     $$('.layer-btn').forEach(b => b.classList.toggle('active', b.dataset.layer === layer));
-    $('#layerHint').textContent = layer === 'archive' ? '0.2 Hz · 25:1 降采样 · 曲线更稀疏' : '5 Hz · 0.2 s 对齐';
+    $('#layerHint').textContent = layer === 'archive' ? '0.2 Hz · 25:1 downsample · sparser curve' : '5 Hz · 0.2 s aligned';
     await loadWindow(state.active, state.token);
   }
 
@@ -207,12 +209,12 @@
     const xMax = Number(c.duration_s) + 1;
     const common = {
       grid: { left: 40, right: 40, top: 12, bottom: 20 },
-      xAxis: PW.axisX({ min: xMin, max: xMax, axisLabel: { color: '#7E8794', fontSize: 9, formatter: v => v.toFixed(0) + 's' } })
+      xAxis: PW.axisX({ min: xMin, max: xMax, axisLabel: { color: '#9AA6B8', fontSize: 10.5, formatter: v => v.toFixed(0) + 's' } })
     };
     if (state.charts.speed) state.charts.speed.dispose();
     if (state.charts.gear) state.charts.gear.dispose();
     state.charts.speed = PW.chart('speedChart', PW.baseChart(Object.assign({}, common, {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'cross', lineStyle: { color: '#5F6875' } }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 10 } },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'cross', lineStyle: { color: '#5F6875' } }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 11 } },
       yAxis: [PW.axisY('km/h', { min: 0, max: 360 }), PW.axisY('rpm', { min: 0, max: 15000, splitLine: { show: false } })],
       series: [
         { id: 'speed', name: 'SPEED', type: 'line', data: speed, smooth: false, showSymbol: false, lineStyle: { width: 1.4, color: '#00D26A' }, markLine: { animation: false, symbol: 'none', lineStyle: { color: '#E10600', width: 1.2 }, label: { show: false }, data: [{ xAxis: 0 }] } },
@@ -221,7 +223,7 @@
       ]
     })));
     state.charts.gear = PW.chart('gearChart', PW.baseChart(Object.assign({}, common, {
-      tooltip: { trigger: 'axis', axisPointer: { type: 'cross', lineStyle: { color: '#5F6875' } }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 10 } },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'cross', lineStyle: { color: '#5F6875' } }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 11 } },
       yAxis: [PW.axisY('gear', { min: 0, max: 8, splitLine: { show: false } }), PW.axisY('%', { min: 0, max: 100, splitLine: { show: false } })],
       series: [
         { id: 'gear', name: 'GEAR', type: 'line', step: 'end', data: gear, smooth: false, showSymbol: false, lineStyle: { width: 1.4, color: '#E6E9EF' }, markLine: { animation: false, symbol: 'none', lineStyle: { color: '#E10600', width: 1.2 }, label: { show: false }, data: [{ xAxis: 0 }] } },
@@ -257,9 +259,9 @@
       if (state.charts.loss) state.charts.loss.dispose();
       state.charts.loss = PW.chart('lossChart', PW.baseChart({
         grid: { left: 44, right: 12, top: 10, bottom: 24 },
-        xAxis: PW.axisX({ type: 'category', data: rows.map(r => r.code), axisLabel: { color: '#7E8794', fontSize: 8 } }),
+        xAxis: PW.axisX({ type: 'category', data: rows.map(r => r.code), axisLabel: { color: '#9AA6B8', fontSize: 10 } }),
         yAxis: PW.axisY('%'),
-        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 10 } },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 11 } },
         series: [
           { name: 'S1', type: 'bar', data: rows.map(r => r.loss1), itemStyle: { color: '#F5A623' }, barMaxWidth: 7 },
           { name: 'S2', type: 'bar', data: rows.map(r => r.loss2), itemStyle: { color: '#6F8FB8' }, barMaxWidth: 7 },
@@ -267,21 +269,21 @@
         ]
       }));
       PW.table('sectorTable', [
-        { key: 'code', label: '车手', cls: 'code' },
-        { key: 'best_lap_s', label: '最快圈', num: true, render: v => Number(v).toFixed(3) },
+        { key: 'code', label: 'Driver', cls: 'code' },
+        { key: 'best_lap_s', label: 'Best Lap', num: true, render: v => Number(v).toFixed(3) },
         { key: 's1', label: 'S1 ms', num: true },
         { key: 's2', label: 'S2 ms', num: true },
         { key: 's3', label: 'S3 ms', num: true },
-        { key: 'worst_sector', label: '最差', render: v => '<span class="tag red">' + PW.esc(v) + '</span>', html: true }
+        { key: 'worst_sector', label: 'Worst', render: v => '<span class="tag red">' + PW.esc(v) + '</span>', html: true }
       ], rows);
       const q6 = await PW.api('/api/q6');
       PW.table('q6Table', [
-        { key: 'code', label: '车手', cls: 'code' },
-        { key: 'races', label: '站数', num: true },
-        { key: 'laps', label: '有效圈', num: true },
-        { key: 'stddev_ms', label: '平均标准差 ms', num: true, render: v => PW.fmt(v, 1) },
-        { key: 'avg_ms', label: '平均圈时 ms', num: true, render: v => PW.fmt(v, 1) },
-        { key: 'cv_pct', label: '变异系数 %', num: true, render: v => '<b>' + Number(v).toFixed(2) + '</b>', html: true }
+        { key: 'code', label: 'Driver', cls: 'code' },
+        { key: 'races', label: 'Rounds', num: true },
+        { key: 'laps', label: 'Clean Laps', num: true },
+        { key: 'stddev_ms', label: 'Avg StdDev ms', num: true, render: v => PW.fmt(v, 1) },
+        { key: 'avg_ms', label: 'Avg Lap ms', num: true, render: v => PW.fmt(v, 1) },
+        { key: 'cv_pct', label: 'CV %', num: true, render: v => '<b>' + Number(v).toFixed(2) + '</b>', html: true }
       ], q6.rows || []);
     } catch (e) { console.error(e); }
   }
@@ -293,30 +295,30 @@
       const d = await PW.api('/api/q5?session_id=' + c.session_id + '&driver_id=' + c.driver_id);
       const rows = d.rows || [];
       const vals = {}; rows.forEach(r => vals[r.phase] = r);
-      const fmt = (r) => r && r.samples ? '<span class="mono">' + PW.fmt(r.avg_throttle, 0) + '%</span><div class="tiny dim">刹车 ' + PW.fmt(r.brake_pct, 0) + '%</div>' : '—';
-      $('#q5b').innerHTML = fmt(vals['前 30 s']);
-      $('#q5d').innerHTML = fmt(vals['安全车中']);
-      $('#q5a').innerHTML = fmt(vals['后 30 s']);
-      $('#q5Note').textContent = '窗口 ' + d.window.start.slice(11, 19) + ' → ' + (d.window.end || '').slice(11, 19) + ' UTC · 第 ' + (d.window.lap || '?') + ' 圈';
+      const fmt = (r) => r && r.samples ? '<span class="mono">' + PW.fmt(r.avg_throttle, 0) + '%</span><div class="tiny dim">Brake ' + PW.fmt(r.brake_pct, 0) + '%</div>' : '—';
+      $('#q5b').innerHTML = fmt(vals['Before 30s']);
+      $('#q5d').innerHTML = fmt(vals['Safety Car']);
+      $('#q5a').innerHTML = fmt(vals['After 30s']);
+      $('#q5Note').textContent = 'Window ' + d.window.start.slice(11, 19) + ' → ' + (d.window.end || '').slice(11, 19) + ' UTC · Lap ' + (d.window.lap || '?');
       if (state.charts.q5) state.charts.q5.dispose();
       state.charts.q5 = PW.chart('q5Chart', PW.baseChart({
         grid: { left: 40, right: 12, top: 10, bottom: 20 },
-        xAxis: PW.axisX({ type: 'category', data: rows.map(r => r.phase), axisLabel: { color: '#7E8794', fontSize: 9 } }),
+        xAxis: PW.axisX({ type: 'category', data: rows.map(r => r.phase), axisLabel: { color: '#9AA6B8', fontSize: 10.5 } }),
         yAxis: PW.axisY('%'),
-        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 10 } },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#0D1015', borderColor: '#323947', textStyle: { color: '#E6E9EF', fontSize: 11 } },
         series: [
           { name: 'THROTTLE', type: 'bar', data: rows.map(r => r.avg_throttle), itemStyle: { color: '#00D26A' }, barMaxWidth: 20 },
           { name: 'BRAKE', type: 'bar', data: rows.map(r => r.brake_pct), itemStyle: { color: '#E10600' }, barMaxWidth: 20 }
         ]
       }));
       PW.table('q5Table', [
-        { key: 'phase', label: '阶段' },
+        { key: 'phase', label: 'Phase' },
         { key: 'avg_speed', label: 'km/h', num: true, render: v => PW.fmt(v, 1) },
-        { key: 'avg_throttle', label: '油门 %', num: true, render: v => PW.fmt(v, 1) },
-        { key: 'brake_pct', label: '刹车 %', num: true, render: v => PW.fmt(v, 1) },
-        { key: 'samples', label: '采样', num: true }
+        { key: 'avg_throttle', label: 'Throttle %', num: true, render: v => PW.fmt(v, 1) },
+        { key: 'brake_pct', label: 'Brake %', num: true, render: v => PW.fmt(v, 1) },
+        { key: 'samples', label: 'Samples', num: true }
       ], rows);
-    } catch (e) { $('#q5Note').textContent = '本场无安全车窗口 / ' + e.message; }
+    } catch (e) { $('#q5Note').textContent = 'No safety-car window in this session / ' + e.message; }
   }
 
   document.addEventListener('DOMContentLoaded', async () => {

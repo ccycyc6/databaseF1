@@ -35,14 +35,14 @@
       drawER(h.er);
       drawDict(h.tables || []);
       PW.table('sizeTable', [
-        { key: 'name', label: '表', cls: 'code' },
-        { key: 'est_rows', label: '行数', num: true, render: v => PW.fmt(v) },
-        { key: 'bytes', label: '大小', num: true, render: v => (v / 1048576).toFixed(2) + ' MB' }
+        { key: 'name', label: 'Table', cls: 'code' },
+        { key: 'est_rows', label: 'Rows', num: true, render: v => PW.fmt(v) },
+        { key: 'bytes', label: 'Size', num: true, render: v => (v / 1048576).toFixed(2) + ' MB' }
       ], (h.tables_size || []).filter(t => t.name.indexOf('_p') < 0));
       PW.table('qTable', [
         { key: 'id', label: '#' },
-        { key: 'question', label: '问题' },
-        { key: 'tech', label: '知识点' }
+        { key: 'question', label: 'Question' },
+        { key: 'tech', label: 'Database Topic' }
       ], h.queries || []);
       const mf = ing.manifest || {};
       const files = mf.files || [];
@@ -51,8 +51,8 @@
       $('#mfTime').textContent = (mf.generated_at || '—').slice(0, 19).replace('T', ' ');
       $('#mfRows').textContent = PW.fmt((ing.report || {}).telemetry_aligned);
       PW.table('manifestTable', [
-        { key: 'path', label: '文件' },
-        { key: 'rows', label: '行数', num: true, render: v => v === null || v === undefined ? '—' : PW.fmt(v) },
+        { key: 'path', label: 'File' },
+        { key: 'rows', label: 'Rows', num: true, render: v => v === null || v === undefined ? '—' : PW.fmt(v) },
         { key: 'bytes', label: 'KB', num: true, render: v => (v / 1024).toFixed(0) },
         { key: 'sha256', label: 'SHA-256', render: v => '<span class="mono tiny">' + PW.esc(String(v).slice(0, 12)) + '…</span>', html: true }
       ], files.slice(0, 10));
@@ -61,8 +61,8 @@
       $('#mvBtn').disabled = true;
       try {
         const d = await PW.api('/api/mv/refresh', { method: 'POST' });
-        $('#mvBtn').textContent = '已刷新 ' + PW.fmt(d.elapsed_ms, 1) + ' ms';
-      } catch (e) { $('#mvBtn').textContent = '刷新失败'; }
+        $('#mvBtn').textContent = 'Refreshed ' + PW.fmt(d.elapsed_ms, 1) + ' ms';
+      } catch (e) { $('#mvBtn').textContent = 'Refresh failed'; }
       finally { $('#mvBtn').disabled = false; }
     };
   }

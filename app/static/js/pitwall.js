@@ -11,25 +11,26 @@ const PW = (() => {
 
   const fmt = (n, d) => {
     if (n === null || n === undefined || isNaN(n)) return '—';
-    return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: d || 0, maximumFractionDigits: d === undefined ? 2 : d });
+    return Number(n).toLocaleString('en-US', { minimumFractionDigits: d || 0, maximumFractionDigits: d === undefined ? 2 : d });
   };
 
   function topbar() {
     const page = document.body.dataset.page || 'race';
     const tabs = [
-      ['race', '/', '赛道复盘台'],
-      ['pu', '/pu', '动力单元台账'],
-      ['lab', '/lab', '内核实验室']
+      ['race', '/race', 'Race Review'],
+      ['pu', '/pu', 'Power Unit'],
+      ['lab', '/lab', 'SQL Lab']
     ];
     const root = document.getElementById('topbar');
     root.className = 'pw-top';
     root.innerHTML =
       '<div class="pw-brand"><div><div class="name">F1-TPUR</div>' +
-      '<div class="sub">POSTGRESQL TELEMETRY WORKBENCH</div></div></div>' +
+      '<div class="sub">POSTGRESQL TELEMETRY WORKBENCH</div></div>' +
+      '<div class="start-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>' +
       '<nav class="pw-tabs">' + tabs.map(t =>
         '<a class="pw-tab ' + (page === t[0] ? 'active' : '') + '" href="' + t[1] + '">' + t[2] + '</a>'
       ).join('') + '</nav>' +
-      '<div class="pw-top-right"><a class="pw-arch" href="/architecture">架构与图纸</a>' +
+      '<div class="pw-top-right"><a class="pw-arch" href="/architecture">Architecture & Schema</a>' +
       '<span class="mono tiny dim"><span class="pw-dot"></span>PG 16.15</span></div>';
   }
 
@@ -46,10 +47,10 @@ const PW = (() => {
       '<div class="pgbar" id="pgbar">' +
       '<div class="state"><span class="dot"></span><span class="mono" id="pgDb">' + dbVersion + '</span></div>' +
       '<div class="msg" id="pgMsg">ready</div>' +
-      '<button id="pgLab" style="display:none">下钻实验台</button>' +
-      '<button id="pgBtn">SQL / 执行计划</button></div>' +
-      '<div class="pgdrawer" id="pgDrawer"><div class="dh"><span id="pgDrawerTitle">最近一次查询</span>' +
-      '<button class="btn sm quiet" id="pgClose">关闭</button></div><pre id="pgSql">—</pre></div>');
+      '<button id="pgLab" style="display:none">Open SQL Lab</button>' +
+      '<button id="pgBtn">SQL / Plan</button></div>' +
+      '<div class="pgdrawer" id="pgDrawer"><div class="dh"><span id="pgDrawerTitle">Latest Query</span>' +
+      '<button class="btn sm quiet" id="pgClose">Close</button></div><pre id="pgSql">—</pre></div>');
     document.getElementById('pgLab').onclick = () => { if (labUrl) location.href = labUrl; };
     document.getElementById('pgBtn').onclick = () => {
       const d = document.getElementById('pgDrawer');
@@ -61,7 +62,7 @@ const PW = (() => {
 
   function renderDrawer() {
     const pre = document.getElementById('pgSql');
-    if (!lastMeta) { pre.textContent = '尚无查询记录。'; return; }
+    if (!lastMeta) { pre.textContent = 'No query recorded yet.'; return; }
     let txt = '-- ' + lastMeta.plan_node + ' on ' + lastMeta.partition + '\n';
     txt += '-- ' + lastMeta.exec_ms + ' ms · ' + lastMeta.shared_hit_buffers + ' buffers · ' + lastMeta.scanned_kb + ' KB · rows ' + lastMeta.rows + '\n\n';
     txt += lastMeta.sql_template || '—';
@@ -96,7 +97,7 @@ const PW = (() => {
     try { data = await res.json(); } catch (e) { data = { error: String(e) }; }
     if (data && data._db_meta) setMeta(data._db_meta, data);
     if (!res.ok) {
-      const err = new Error((data && (data.message || data.error)) || ('HTTP ' + res.status));
+      const err = new Error((data && (data.message || data.error || data.detail)) || ('HTTP ' + res.status));
       err.status = res.status; err.data = data; throw err;
     }
     return data;
@@ -105,13 +106,16 @@ const PW = (() => {
   function baseChart(extra) {
     return Object.assign({
       backgroundColor: 'transparent',
-      animation: false,
-      textStyle: { color: '#8B94A3', fontFamily: 'JetBrains Mono, Consolas, monospace', fontSize: 10 },
+      animation: true,
+      animationDuration: 850,
+      animationDurationUpdate: 0,
+      animationEasing: 'quinticOut',
+      textStyle: { color: '#A7B2C2', fontFamily: "'Titillium Web','Microsoft YaHei',sans-serif", fontSize: 11 },
       grid: { left: 48, right: 18, top: 18, bottom: 26 },
       tooltip: {
         trigger: 'axis',
         backgroundColor: '#0D1015', borderColor: '#323947',
-        textStyle: { color: '#E6E9EF', fontSize: 10, fontFamily: 'JetBrains Mono, Consolas' },
+        textStyle: { color: '#E6E9EF', fontSize: 11, fontFamily: "'Titillium Web','Microsoft YaHei',sans-serif" },
         axisPointer: { type: 'cross', lineStyle: { color: '#5F6875' } }
       }
     }, extra || {});
@@ -119,23 +123,23 @@ const PW = (() => {
   function axisX(extra) {
     return Object.assign({
       type: 'value', axisLine: { lineStyle: { color: '#323947' } }, axisTick: { show: false },
-      axisLabel: { color: '#7E8794', fontSize: 9, fontFamily: 'JetBrains Mono, Consolas' },
+      axisLabel: { color: '#9AA6B8', fontSize: 10.5, fontFamily: "'Titillium Web','Microsoft YaHei',sans-serif" },
       splitLine: { show: false }, axisPointer: { label: { backgroundColor: '#E10600' } }
     }, extra || {});
   }
   function axisY(name, extra) {
     return Object.assign({
       type: 'value', name: name || '',
-      nameTextStyle: { color: '#5F6875', fontSize: 9, padding: [0, 0, 2, 0] },
+      nameTextStyle: { color: '#7C8798', fontSize: 10, padding: [0, 0, 2, 0] },
       axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: '#7E8794', fontSize: 9, fontFamily: 'JetBrains Mono, Consolas' },
+      axisLabel: { color: '#9AA6B8', fontSize: 10.5, fontFamily: "'Titillium Web','Microsoft YaHei',sans-serif" },
       splitLine: { lineStyle: { color: '#1E232C' } }
     }, extra || {});
   }
   function chart(id, option) {
     const el = document.getElementById(id);
     if (!el || !window.echarts) return null;
-    const c = echarts.init(el, null, { renderer: 'canvas' });
+    const c = echarts.init(el, null, { renderer: 'canvas', devicePixelRatio: Math.max(2, window.devicePixelRatio || 1) });
     c.setOption(option);
     window.addEventListener('resize', () => c.resize());
     return c;
@@ -148,7 +152,7 @@ const PW = (() => {
     let h = '<div class="table-wrap"><table><thead><tr>';
     cols.forEach(c => h += '<th class="' + (c.num ? 'num' : '') + '">' + esc(c.label) + '</th>');
     h += '</tr></thead><tbody>';
-    if (!rows || !rows.length) h += '<tr><td colspan="' + cols.length + '" class="dim">无数据</td></tr>';
+    if (!rows || !rows.length) h += '<tr><td colspan="' + cols.length + '" class="dim">No data</td></tr>';
     else rows.forEach(r => {
       h += '<tr>';
       cols.forEach(c => {
@@ -174,9 +178,20 @@ const PW = (() => {
     } catch (e) {}
   }
 
+  function reveal() {
+    const els = Array.from(document.querySelectorAll('.pw-head, .panel, .stats-strip'));
+    els.forEach((el, i) => {
+      if (el.dataset.revealed) return;
+      el.dataset.revealed = '1';
+      el.style.animationDelay = Math.min(i * 35, 420) + 'ms';
+      el.classList.add('pw-in');
+    });
+  }
+
   function init() {
     topbar(); metastrip(); bar();
     health();
+    requestAnimationFrame(reveal);
   }
   document.addEventListener('DOMContentLoaded', init);
   return { api, baseChart, axisX, axisY, chart, table, fmt, esc, setMeta, setLabLink, init, get dbVersion() { return dbVersion; } };

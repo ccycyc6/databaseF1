@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN"><head>
+<html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>赛道复盘台 · F1-TPUR</title>
-<link rel="stylesheet" href="/static/css/pitwall.css">
+<title>Race Review · F1-TPUR</title>
+<link rel="stylesheet" href="/static/css/pitwall.css?v=20261202r">
 </head><body data-page="race" class="race-body" data-meta="2025 SPAIN GP · RACE (session_id=3) | PARTITION: telemetry_aligned_p3 | GRID: 5 Hz / 0.2s">
 <header id="topbar"></header>
 <div id="metastrip" class="pw-meta"></div>
@@ -10,40 +10,40 @@
   <div class="pw-head race-head">
     <div>
       <div class="kicker">TELEMETRY / LAP / SAFETY CAR</div>
-      <h1>赛道复盘台</h1>
-      <div class="desc" id="caseDesc">2025 西班牙站 · 硬故障 / 软故障 / 连锁反应 · 5 Hz 对齐层</div>
+      <h1>Race Review</h1>
+      <div class="desc" id="caseDesc">2025 Spanish GP · Hard / Soft / Chain Reaction · 5 Hz aligned layer</div>
     </div>
     <div class="pw-actions">
       <div class="case-switch" id="caseSwitch">
-        <button class="case-btn active" data-case="hard">01 硬故障</button>
-        <button class="case-btn" data-case="soft">02 软故障</button>
-        <button class="case-btn" data-case="chain">03 连锁反应</button>
+        <button class="case-btn active" data-case="hard">01 Hard Failure</button>
+        <button class="case-btn" data-case="soft">02 Soft Failure</button>
+        <button class="case-btn" data-case="chain">03 Chain Reaction</button>
       </div>
-      <a class="btn sm" id="puLink" href="/pu?driver=7">PU 台账</a>
-      <a class="btn sm" id="labLink" href="/lab">剖析 SQL</a>
-      <a class="btn sm quiet" href="/architecture">数据字典</a>
+      <a class="btn sm" id="puLink" href="/pu?driver=7">Power Unit</a>
+      <a class="btn sm" id="labLink" href="/lab">SQL Lab</a>
+      <a class="btn sm quiet" href="/architecture">Data Dictionary</a>
     </div>
   </div>
 
   <div class="grid-race race-grid">
     <section class="panel video-panel">
-      <div class="panel-h"><span><b>车载视频</b> · <span id="videoTitle">2025 SPAIN / ROUND 9</span></span><span class="tag" id="caseTag">01 HARD</span></div>
+      <div class="panel-h"><span><b>Onboard Video</b> · <span id="videoTitle">2025 SPAIN / ROUND 9</span></span><span class="tag" id="caseTag">01 HARD</span></div>
       <div class="video-wrap">
         <div class="video-stage">
           <video id="vid" muted playsinline autoplay preload="auto"></video>
           <div class="video-overlay"><span id="vDriver">ONBOARD · ANT</span><span id="vtime">00:00.00</span></div>
         </div>
         <div class="video-ctrl">
-          <button class="btn sm primary" id="playBtn">播放</button>
+          <button class="btn sm primary" id="playBtn">Play</button>
           <input class="scrub" id="scrub" type="range" min="0" max="29.17" step="0.01" value="0">
           <div class="time" id="timeLab">0.00 / 29.17</div>
-          <button class="btn sm quiet" id="muteBtn">静音</button>
+          <button class="btn sm quiet" id="muteBtn">Mute</button>
         </div>
       </div>
     </section>
 
     <section class="panel race-side">
-      <div class="panel-h"><span><b>实时遥测</b> · HUD</span><span class="mono tiny dim" id="syncTag">t = t_start + tvideo - 0.8s</span></div>
+      <div class="panel-h"><span><b>Live Telemetry</b> · HUD</span><span class="mono tiny dim" id="syncTag">t = t_start + tvideo - 0.8s</span></div>
       <div class="hud hud-side">
         <div class="hud-cell speed"><div class="k">SPEED</div><div class="v" id="hSpeed">—</div><div class="u">km/h</div></div>
         <div class="hud-cell gear"><div class="k">GEAR</div><div class="v" id="hGear">—</div><div class="u">n_gear</div></div>
@@ -54,9 +54,9 @@
       </div>
 
       <div class="tabs tabs-side">
-        <button class="tab active" data-tab="telemetry">遥测窗口</button>
-        <button class="tab" data-tab="qualifying">排位分段</button>
-        <button class="tab" data-tab="safety">安全车窗口</button>
+        <button class="tab active" data-tab="telemetry">Telemetry</button>
+        <button class="tab" data-tab="qualifying">Qualifying Sectors</button>
+        <button class="tab" data-tab="safety">Safety Car Window</button>
       </div>
 
       <div class="race-side-body">
@@ -65,14 +65,14 @@
             <span class="mono tiny dim">DATA LAYER</span>
             <button class="layer-btn active" data-layer="aligned">5 Hz aligned</button>
             <button class="layer-btn" data-layer="archive">0.2 Hz archive</button>
-            <span class="tiny dim" id="layerHint">25:1 降采样 · 曲线更稀疏</span>
+            <span class="tiny dim" id="layerHint">25:1 downsample · sparser curve</span>
           </div>
           <div class="stats-strip compact">
             <div class="item"><div class="k">AVG SPEED</div><div class="v" id="q1Speed">—<small>km/h</small></div></div>
             <div class="item"><div class="k">MAX RPM</div><div class="v" id="q1Rpm">—</div></div>
             <div class="item"><div class="k">DRS OPEN</div><div class="v" id="q1Drs">—<small>s</small></div></div>
             <div class="item"><div class="k">SAMPLES</div><div class="v" id="q1Samples">—</div></div>
-            <div class="item q1ctl"><div class="k">Q1 圈号</div><div style="display:flex;gap:4px;margin-top:3px"><input type="number" id="lapFrom" value="40" min="2" max="66"><input type="number" id="lapTo" value="40" min="2" max="66"><button class="btn sm" id="q1Btn">执行</button></div></div>
+            <div class="item q1ctl"><div class="k">Q1 Laps</div><div style="display:flex;gap:4px;margin-top:3px"><input type="number" id="lapFrom" value="40" min="2" max="66"><input type="number" id="lapTo" value="40" min="2" max="66"><button class="btn sm" id="q1Btn">Run</button></div></div>
           </div>
           <div class="side-chart-label">SPEED / RPM <span id="cursorLab" style="float:right;color:var(--muted)">TV 0.00</span></div>
           <div id="speedChart" class="chart side-chart"></div>
@@ -82,9 +82,9 @@
 
         <section class="tab-panel" id="tab-qualifying">
           <div class="subbar">
-            <select id="qualiSession"><option value="6">西班牙排位</option><option value="4">巴林排位</option><option value="5">日本排位</option></select>
-            <button class="btn sm qtab active" data-q="q2">Q2 分段损失</button>
-            <button class="btn sm qtab" data-q="q6">Q6 稳定性</button>
+            <select id="qualiSession"><option value="6">Spain Qualifying</option><option value="4">Bahrain Qualifying</option><option value="5">Japan Qualifying</option></select>
+            <button class="btn sm qtab active" data-q="q2">Q2 Sector Loss</button>
+            <button class="btn sm qtab" data-q="q6">Q6 Consistency</button>
             <span class="spacer"></span><span class="tag" id="q2Tag">20 drivers</span>
           </div>
           <div id="q2Pane">
@@ -93,25 +93,25 @@
           </div>
           <div id="q6Pane" style="display:none">
             <div id="q6Table"></div>
-            <div class="tiny dim" style="padding:5px 2px">三站正赛圈时标准差 / 均值，HAVING count(*)=3。</div>
+            <div class="tiny dim" style="padding:5px 2px">Race lap-time standard deviation / mean across three rounds, HAVING count(*) = 3.</div>
           </div>
         </section>
 
         <section class="tab-panel" id="tab-safety">
           <div class="stats-strip compact">
-            <div class="item"><div class="k">前 30 s</div><div class="v" id="q5b">—</div></div>
-            <div class="item"><div class="k">安全车中</div><div class="v" id="q5d">—</div></div>
-            <div class="item"><div class="k">后 30 s</div><div class="v" id="q5a">—</div></div>
+            <div class="item"><div class="k">Before 30s</div><div class="v" id="q5b">—</div></div>
+            <div class="item"><div class="k">Safety Car</div><div class="v" id="q5d">—</div></div>
+            <div class="item"><div class="k">After 30s</div><div class="v" id="q5a">—</div></div>
           </div>
           <div id="q5Chart" class="chart side-chart tall"></div>
           <div class="tiny dim" id="q5Note">—</div>
-          <details class="side-details"><summary class="mono tiny dim">窗口明细 / SQL</summary><div id="q5Table"></div></details>
+          <details class="side-details"><summary class="mono tiny dim">Window Details / SQL</summary><div id="q5Table"></div></details>
         </section>
       </div>
     </section>
   </div>
 </main>
 <script src="/static/vendor/echarts.min.js"></script>
-<script src="/static/js/pitwall.js"></script>
-<script src="/static/js/race.js"></script>
+<script src="/static/js/pitwall.js?v=20261202r"></script>
+<script src="/static/js/race.js?v=20261202r"></script>
 </body></html>

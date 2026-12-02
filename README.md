@@ -54,7 +54,7 @@ f1_tpur/
 │  ├─ queries.py         Q1–Q8 原样 SQL
 │  ├─ help_data.json     数据字典 + ER 布局
 │  ├─ video_cases.json   三段案例视频/窗口配置
-│  ├─ web/               4 个页面（赛道复盘、PU、内核实验室、架构）
+│  ├─ web/               4 pages (Race Review / Power Unit / SQL Lab / Architecture)
 │  └─ static/            CSS / JS / ECharts / 车载 mp4
 ├─ db/
 │  ├─ schema.sql         12 表 + 分区 + 索引 + 触发器 + 物化视图
@@ -66,6 +66,7 @@ f1_tpur/
 │  └─ find_video_anchor.py  三段案例视频锚点 / video_config 生成
 ├─ data/raw|processed/   构建期生成，不入库（仅 data/README.md 说明）
 ├─ docs/                项目文档 v2.1、答辩脚本、数据字典
+│  ├─ UI_v2.1_Update.md 2026-12 UI 更新说明（英文界面 / 紫色主题 / 终端优先）
 │  └─ source/           选题梗概、展示方案、AI 改造计划、三案例路线
 ├─ ppt/                 10 页答辩 PPT + 生成脚本/素材
 └─ scripts/             init_db / build_all / start / backup
@@ -77,6 +78,7 @@ f1_tpur/
 - `docs/答辩脚本.md`：逐字稿 + 4 个高概率提问。
 - `docs/F1-TPUR_项目文档.md`：v2.1 完整报告，13.3 节即 10 分钟脚本。
 - `docs/数据字典.md`、`docs/交付清单.md`：现场查阅。
+- `docs/UI_v2.1_Update.md`：本次英文界面、紫色主题、Power Unit 终端优先改造的说明与验证记录。
 - 运行 `scripts/verify.py` 会生成 `data/processed/verification.json`（构建产物，不入库）。
 
 ## 3.2 Git 与数据边界
@@ -89,21 +91,23 @@ f1_tpur/
 
 | 页面 | 工作台 | 查询 | 交互 |
 |---|---|---|---|
-| `/` | 赛道复盘台 | Q1 / Q2 / Q5 / Q6 | 3 段案例切换 + 车载视频 + HUD + 5 Hz/0.2 Hz 曲线；排位分段、安全车窗口 tab |
-| `/pu` | 动力单元台账 | Q4 / Q8 | 可靠性排名、部件台账、第 5 台 ICE 录入 |
-| `/lab` | 内核实验室 | Q1 / Q3 / Q7 | 索引开关、EXPLAIN、5 Hz / 0.2 Hz、权衡曲线 |
-| `/architecture` | 架构与图纸 | — | E-R 图、数据字典、manifest、MV 刷新、角色 |
+| `/race`（`/` 同页） | Race Review | Q1 / Q2 / Q5 / Q6 | 3 段案例切换 + 车载视频 + HUD + 5 Hz/0.2 Hz 曲线；排位分段、安全车窗口 tab |
+| `/pu` | Power Unit | Q4 / Q8 | Q8 `Submit Change` + 数据库终端（Q4 排名 / 部件台账 / 故障罚退 / 自由 SQL） |
+| `/lab` | SQL Lab | Q1 / Q3 / Q7 | 索引开关、EXPLAIN、5 Hz / 0.2 Hz、权衡曲线 |
+| `/architecture` | Architecture & Schema | — | E-R 图、数据字典、manifest、MV 刷新、角色 |
 
 全站底部固定 32 px PostgreSQL 状态条：任何查询后显示 `plan_node / partition / exec_ms / Buffers / Rows`，点击展开 SQL 与执行计划。
 
 ### 4.1 展示层重构（f1_tpur_ai）
 
 - 6 个孤立模块收敛为 **3 个工作台 + 1 个次级入口**，旧的 `/m1`–`/m6` 仅保留 307 重定向。
-- `pitwall.css`：哑光 `#0B0D10`、1 px 细线、2–4 px 圆角；禁用渐变、毛玻璃、发光与 Emoji。
+- 字体：正文 **Titillium Web**、数字/标题 **Barlow Condensed**（本地 woff2，OFL 授权）；比原 Bahnschrift 小字号更清晰，数字采用计时塔风格。
+- `pitwall.css`：哑光 `#0B0D10`、1 px 细线、2–4 px 圆角；2026-12 动效层加入低透明度网格、发车灯序列、终点格纹、面板角标、页面渐入、按钮扫光、图表入场动画（`prefers-reduced-motion` 下自动关闭）。
 - 全站底部 32 px PostgreSQL 状态条：`plan_node / partition / exec_ms / Buffers / Rows`，点击展开 SQL 与 EXPLAIN JSON。
 - ECharts：连续量 `smooth: false`，离散量 `step: 'end'`；游标按 `requestVideoFrameCallback` 的 `mediaTime` 逐帧移动。
 - 视频：固定 19.4 s 锚点 + -0.8 s 内容补偿，不提供现场滑杆。
-- 赛道复盘台单页：视频在左，实时 HUD + 遥测窗口 / 排位分段 / 安全车窗口 tab 在右；1600×900 下无页面滚动。
+- 赛事复盘单页：视频在左，实时 HUD + 遥测窗口 / 排位分段 / 安全车窗口 tab 在右；1600×900 下无页面滚动。
+- UI v2.1：全站英文、Race Review 紫色主题、Power Unit 终端优先、统一 F1 发车灯；详见 `docs/UI_v2.1_Update.md`。
 
 ### 4.2 三案例演示路线
 
@@ -113,7 +117,7 @@ f1_tpur/
 | ② 软故障 | 巴林站 L38 · RUS #63 电子系统异常，P2 完赛 | `bahrain_russell_electronics.mp4` 12.27 s；DRS/brake/gear 离散通道 | CE 通道异常、完赛带伤、前 10 名遥测 |
 | ③ 连锁反应 | 西班牙站 L61 · VER 安全车重启 | `spain_ver_sc_restart.mp4` 29.17 s；固定 19.4 s 入弯锚点 | Q5 安全车窗口；5 Hz ↔ 0.2 Hz 两层存储 |
 
-演示顺序：默认 `/` 打开 ① 并自动播放 → 顶部 01/02/03 切换 → 右侧 tab 看 Q1/Q2/Q5 → `故障 → PU 台账` → `剖析 SQL`（由底部 PG 状态条下钻）→ 内核实验室 Q7/权衡曲线。日本站无退赛，作为 Q2/Q6 的高速对照组。
+演示顺序：默认 `/race` 打开 ① 并自动播放 → 顶部 01/02/03 切换 → 右侧 tab 看 Q1/Q2/Q5 → `故障 → 动力单元` → `SQL 实验台`（由底部 PG 状态条下钻）→ Q7/权衡曲线。日本站无退赛，作为 Q2/Q6 的高速对照组。
 
 > 西班牙站遥测名单为 **前 8 名 + ANT #12 + VER #1**，仍为 10 名车手：为了同时保留 ① 的 ANT 和 ③ 的 VER；VER 实际是第 10 名，若严格取前 9 + ANT 会丢失 VER 片段。
 
